@@ -14,7 +14,7 @@ const defaut=()=>({profil:{prenom:"",avatar:"🦉"},xp:0,jours:[],comp:{},sessio
 let S;try{S=Object.assign(defaut(),JSON.parse(localStorage.getItem(CLE)||"{}"));}catch(e){S=defaut();}
 const sauver=()=>{try{localStorage.setItem(CLE,JSON.stringify(S));}catch(e){toast("Mémoire pleine : exporte une sauvegarde depuis « Mon bilan ».");}};
 C.profil=S.profil;
-const MAT=[{k:"maths",nom:"Mathématiques",emo:"📐",L:()=>(C.mab||[]).concat(C.ma||[],C.tma||[],C.tmb||[])},{k:"pc",nom:"Physique-chimie",emo:"⚗️",L:()=>(C.pc1||[]).concat(C.pc2||[],C.tpc||[])},{k:"svt",nom:"SVT",emo:"🧬",L:()=>(C.svt||[]).concat(C.tsvt||[])},{k:"mx",nom:"Vers Maths expertes",emo:"🧭",L:()=>C.mx||[],option:true}];
+const MAT=[{k:"maths",nom:"Mathématiques",emo:"📐",L:()=>(C.mab||[]).concat(C.ma||[],C.tma||[],C.tmb||[])},{k:"pc",nom:"Physique-chimie",emo:"⚗️",L:()=>(C.pc1||[]).concat(C.pc2||[],C.tpc||[])},{k:"svt",nom:"SVT",emo:"🧬",L:()=>(C.svt||[]).concat(C.tsvt||[])},{k:"mx",nom:"Vers Maths expertes",emo:"🧭",L:()=>C.mx||[],option:true},{k:"mc",nom:"Maths complémentaires",emo:"📊",L:()=>C.mc||[],option:true},{k:"med",nom:"Vers la médecine",emo:"🩺",L:()=>C.med||[],option:true}];
 const matDe=k=>MAT.find(m=>m.k===k)||MAT[0];
 let _tout=null;const tout=()=>_tout||(_tout=MAT.flatMap(m=>m.L().map(c=>Object.assign({m:m.k},c))));
 const parId=id=>tout().find(c=>c.id===id);
@@ -63,7 +63,7 @@ $("#retour").onclick=()=>{stopLecture();if(history.length>1)history.back();else 
 $("#btnReglages").onclick=()=>aller("#/reglages");
 function cadre(titre,retour){$("#titreBarre").textContent=titre;$("#retour").hidden=!retour;document.title=(titre==="Lettres"?"Lettres à une lycéenne":titre+" · Lettres");majXP();window.scrollTo(0,0);}
 
-function rendre(){stopLecture();main.onclick=null;document.onkeydown=null;const h=location.hash||"#/";const p=h.slice(2).split("/");
+function rendre(){stopLecture();clearInterval(window._chr);main.onclick=null;document.onkeydown=null;const h=location.hash||"#/";const p=h.slice(2).split("/");
   if(!S.profil.cree&&p[0]!=="reglages")return accueilPremier();
   switch(p[0]){case "":return accueil();case "m":return matiere(p[1]);case "c":return competence(p[1]);case "j":return jeu(p[1],p[2]);case "defi":return defi();case "photo":return photo();case "cherche":return cherche();case "parent":return parent();case "explique":return explique(p[1]);case "missions":return missions();case "mission":return mission(p[1]);case "sync":return sync();case "reglages":return reglages();default:return accueil();}}
 
@@ -84,7 +84,7 @@ ${rv.length?`<div class="carte revoir"><h3>⏰ À revoir aujourd'hui</h3><p clas
 <div class="grille2" style="margin-top:12px">
 ${MAT.filter(m=>m.L().length&&!m.option).map(m=>`<button class="matiere m-${m.k}" data-go="#/m/${m.k}"><span class="emo" aria-hidden="true">${m.emo}</span><span><b>${m.nom}</b><small>${m.L().length} compétences</small></span></button>`).join("")}
 </div>
-${matDe("mx").L().length?`<p style="margin-top:12px"><button class="gros-btn mission-btn" data-go="#/m/mx">🧭 Vers Maths expertes <small style="display:block;font-weight:400">Parcours facultatif pour la Terminale</small></button></p>`:""}${(C.missions||[]).length?`<p style="margin-top:12px"><button class="gros-btn mission-btn" data-go="#/missions">🧭 Missions</button></p>`:""}
+${MAT.filter(m=>m.option&&m.L().length).map(m=>`<p style="margin-top:12px"><button class="gros-btn mission-btn" data-go="#/m/${m.k}">${m.emo} ${m.nom} <small style="display:block;font-weight:400">Parcours facultatif</small></button></p>`).join("")}${(C.missions||[]).length?`<p style="margin-top:12px"><button class="gros-btn mission-btn" data-go="#/missions">🧭 Missions</button></p>`:""}
 <div class="grille2" style="margin-top:12px">
 <button class="gros-btn secondaire" data-go="#/defi">🎲 Défi mélangé</button>
 <button class="gros-btn secondaire" data-go="#/cherche">🔎 Chercher une leçon</button>
@@ -94,7 +94,7 @@ ${matDe("mx").L().length?`<p style="margin-top:12px"><button class="gros-btn mis
 /* ───────── matière ───────── */
 function matiere(m){const M=matDe(m),doms=[...new Set(M.L().map(c=>c.dom))],L=M.L().slice().sort((x,y)=>doms.indexOf(x.dom)-doms.indexOf(y.dom));cadre(M.nom,true);let dom="",h="";
   for(const c of L){if(c.dom!==dom){dom=c.dom;h+=`<div class="dom">${typo(dom)}</div>`;}h+=lienComp(Object.assign({m},c),(c.ex||[]).length+" exercices");}
-  main.innerHTML=`<p class="petit">${typo((M.option?"Parcours facultatif, pour qui veut préparer l'option Mathématiques expertes de Terminale (programme BO spécial n° 8 du 25 juillet 2019). Rien ici n'est exigé en Première. ":"")+"Chaque notion est traitée une seule fois, en entier, dans une lettre en trois parties. Les pastilles se colorent quand une partie est maîtrisée.")}</p>`+h;}
+  main.innerHTML=`<p class="petit">${typo(({mx:"Parcours facultatif, pour qui veut préparer l'option Mathématiques expertes de Terminale. Rien ici n'est exigé en Première. ",mc:"Option de Terminale pour qui ne garde pas la spécialité mathématiques. ",med:"Parcours facultatif pour préparer la première année des études de santé (licence portail santé à partir de la rentrée 2027) : méthode, ponts vers les matières de première année et QCM chronométrés. Rien ici n'est exigé au lycée. "}[M.k]||"")+"Chaque notion est traitée une seule fois, en entier, dans une lettre en trois parties. Les pastilles se colorent quand une partie est maîtrisée.")}</p>`+h;}
 
 /* ───────── compétence (leçon) ───────── */
 function competence(id){const c=parId(id);if(!c)return aller("#/");cadre(c.titre,true);const fr=!c.jeux;const M=matDe(c.m);
@@ -107,7 +107,7 @@ function competence(id){const c=parId(id);if(!c)return aller("#/");cadre(c.titre
 ${c.etages.map((e,i)=>`<details class="carte etage n${i+1}" ${i===0?"open":""}><summary><span>${["I","II","III"][i]} · ${e.t}</span><span class="petit">${e.c}</span><span class="fl">›</span></summary><div class="contenu">${e.h}</div></details>`).join("")}
 <p class="retiens lisible">${c.retiens}</p>
 <h3>✍️ Je m'entraîne</h3>
-<div class="jouer">${[1,2,3].map(n=>jouable(n)?`<button class="gros-btn ${fr?"fr-btn":"primaire"}" data-go="#/j/${c.id}/${n}">${["I","II","III"][n-1]} · ${c.etages[n-1].t}</button>`:"").join("")}<button class="gros-btn secondaire" data-go="#/j/${c.id}/0">🔀 Tout mélanger</button></div>
+<div class="jouer">${[1,2,3].map(n=>jouable(n)?`<button class="gros-btn ${fr?"fr-btn":"primaire"}" data-go="#/j/${c.id}/${n}">${["I","II","III"][n-1]} · ${c.etages[n-1].t}</button>`:"").join("")}<button class="gros-btn secondaire" data-go="#/j/${c.id}/0">🔀 Tout mélanger</button>${c.chrono?`<button class="gros-btn primaire" data-go="#/j/${c.id}/x">⏱️ QCM chronométré (${c.chrono} s par question)</button>`:""}</div>
 ${c.oral&&c.oral.length?`<h3>🎤 Je répète</h3><p class="petit">J'écoute, je répète, je m'écoute. Rien n'est envoyé : tout reste sur l'appareil.</p><div class="oral">${c.oral.map((o,i)=>`<div class="ligne-oral"><button class="mini" data-en="${i}" aria-label="Écouter">🔊</button><span><b lang="en">${esc(o[0])}</b><small>${esc(o[1])}</small></span><button class="mini" data-rec="${i}" aria-label="M'enregistrer">🎙️</button></div>`).join("")}</div>`:""}
 <p style="margin-top:16px"><button class="gros-btn secondaire" data-go="#/explique/${c.id}">🗣️ Je l'explique à voix haute</button></p></div>`);
   if(c.oral)main.querySelectorAll("[data-en]").forEach(b=>b.onclick=e=>{e.stopPropagation();parlerEn(c.oral[+b.dataset.en][0]);});
@@ -125,7 +125,7 @@ function questionsPour(c,n,nb){const out=[];
 
 /* ───────── jeu ───────── */
 function jeu(id,nStr){const c=parId(id);if(!c)return aller("#/");const n=+nStr||0;cadre(c.titre,true);
-  lancer(questionsPour(c,n,PAR_SERIE),{titre:c.titre,explique:c.id,fin:(res)=>{enregistrer(res,n);}, rejouer:"#/j/"+id+"/"+nStr, apres:"#/c/"+id});}
+  lancer(questionsPour(c,n,nStr==="x"?Math.min(15,(c.ex||[]).length):PAR_SERIE),{chrono:nStr==="x"?c.chrono:0,titre:c.titre,explique:c.id,fin:(res)=>{enregistrer(res,n);}, rejouer:"#/j/"+id+"/"+nStr, apres:"#/c/"+id});}
 function defi(){cadre("Défi mélangé",true);const vus=Object.keys(S.comp).map(parId).filter(Boolean);
   let pool=vus.length>=3?vus:tout().filter(c=>c.m==="maths").slice(0,6).concat(tout().filter(c=>c.m==="pc").slice(0,3),tout().filter(c=>c.m==="svt").slice(0,3));
   const qs=[];pool=U.mel(pool);for(let i=0;i<10;i++){const c=pool[i%pool.length];const et=Math.max(1,Math.min(3,vus.length?bestEtage(c.id):1));qs.push(questionsPour(c,et,1)[0]);}
@@ -148,7 +148,8 @@ ${q.type==="choix"?`<div class="choix" id="ch">${q.choix.map(x=>(/^[A-Za-z0-9'�
       let dg=null;if(!ok){dg=diagnostiquer(q,v);if(dg){noterErreur(q.comp,dg.cle);if(nbRem<2){const r=remediation(q,dg);if(r){nbRem++;qs.splice(i+1,0,r);}}}}
       $("#fb").innerHTML=typo(`<div class="retour-msg ${ok?"bon":"faux"}"><b>${ok?U.P(["Bravo !","Exact !","Bien joué !","Parfait !","Yes !"]):"Pas tout à fait…"}</b>${ok?"":`La bonne réponse : <b style="display:inline">${esc(affRep(q))}${q.unite?"\u00A0"+esc(q.unite):""}</b><br>`}${q.expl}</div>${dg?`<div class="diag"><b>🔍 ${esc(dg.titre||"Je vois d'où vient l'erreur")}</b>${dg.msg}${qs[i+1]&&qs[i+1].remede?`<br><span class="petit">Juste après : un petit exercice pour régler ça.</span>`:""}</div>`:""}<p style="margin-top:12px"><button class="gros-btn primaire" id="suiv">${i+1<qs.length?"Continuer →":"Voir mon score"}</button></p>`);
       $("#suiv").focus();$("#suiv").onclick=()=>{i++;if(i<qs.length)affiche();else bilan();};$("#fb").scrollIntoView({block:"nearest",behavior:"smooth"});return ok;};
-    if(q.type==="choix"){$("#ch").onclick=e=>{const b=e.target.closest("button");if(!b||$("#ch").dataset.fait)return;$("#ch").dataset.fait=1;const ok=repondre(b.dataset.v);b.classList.add(ok?"bon":"faux");if(!ok)[...$("#ch").children].forEach(x=>{if(norm(x.dataset.v)===norm(q.rep))x.classList.add("bon");});};}
+    clearInterval(window._chr);if(opt.chrono&&q.type==="choix"){let t=opt.chrono;const el=document.createElement("p");el.className="petit";el.setAttribute("aria-live","off");el.textContent="⏱️ "+t+" s";$("#qq").before(el);window._chr=setInterval(()=>{t--;el.textContent="⏱️ "+t+" s";if(t<=0){clearInterval(window._chr);if(!$("#ch").dataset.fait){$("#ch").dataset.fait=1;repondre("\u0000");[...$("#ch").children].forEach(x=>{if(norm(x.dataset.v)===norm(q.rep))x.classList.add("bon");x.disabled=true;});}}},1000);}
+    if(q.type==="choix"){$("#ch").onclick=e=>{const b=e.target.closest("button");if(!b||$("#ch").dataset.fait)return;$("#ch").dataset.fait=1;clearInterval(window._chr);const ok=repondre(b.dataset.v);b.classList.add(ok?"bon":"faux");if(!ok)[...$("#ch").children].forEach(x=>{if(norm(x.dataset.v)===norm(q.rep))x.classList.add("bon");});};}
     else{const ec=$("#ecran");let fini=false;const maj=()=>{ec.textContent=saisi;ec.classList.toggle("vide",!saisi);};
       const touche=k=>{if(fini)return;if(k==="ok"){if(!saisi)return;fini=true;const ok=repondre(saisi);ec.classList.add(ok?"bon":"faux");return;}if(k==="⌫")saisi=saisi.slice(0,-1);else if(k===","){if(!saisi.includes(","))saisi+=(saisi?",":"0,");}else if(saisi.replace(",","").length<10)saisi+=k;maj();};
       $("#kb").onclick=e=>{const b=e.target.closest("[data-k]");if(b)touche(b.dataset.k);};
