@@ -307,3 +307,4 @@ html.contraste .red-rep,html.contraste .red-crit{border-color:#000}
 #repIA{width:100%;box-sizing:border-box;font:inherit;padding:8px;border-radius:10px;border:1.5px solid #C9CCD6;margin-top:8px}
 .vec{display:inline-block;position:relative;padding-top:.32em;line-height:1}.vec::before{content:"";position:absolute;left:.05em;right:.15em;top:.12em;border-top:1.5px solid currentColor}.vec::after{content:"";position:absolute;right:.05em;top:-.03em;border:solid currentColor;border-width:1.5px 1.5px 0 0;width:.28em;height:.28em;transform:rotate(45deg)}
 .red-clavier button{font-size:1.2rem}
+.red-exo pre,.red-q pre{white-space:pre;overflow-x:auto;background:#F4F6FB;border-radius:8px;padding:8px 10px;font-size:.9rem;font-family:ui-monospace,Menlo,monospace}
