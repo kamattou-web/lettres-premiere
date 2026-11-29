@@ -1,6 +1,6 @@
 /* Lettres à une lycéenne : service worker. Le site kamattou-web.github.io héberge d'autres applications :
    on ne supprime que nos propres caches (préfixe "lettres-1re-"). */
-const VERSION="4.1.0";
+const VERSION="4.2.0";
 const V="lettres-1re-app-"+VERSION;
 const OCR="lettres-1re-ocr-v1";
 const FILES=["./","index.html","style.css","app.js","data/util.js","data/maths-bases.js","data/maths.js","data/expertes.js","data/pc-chimie.js","data/pc-physique.js","data/svt.js","data/tle-maths-analyse.js","data/tle-maths-autres.js","data/tle-pc.js","data/tle-svt.js","data/maths-comp.js","data/medecine.js","data/sante.js","data/fiches.js","lib/fiches-lib.js","lib/carte-lib.js","data/cartes.js","lib/maj.js","lib/pdfmake.min.js","lib/polices/LibertinusSerif-Regular.otf","lib/polices/LibertinusSerif-Bold.otf","lib/polices/LibertinusSerif-Italic.otf","lib/polices/LibertinusSerif-BoldItalic.otf","lib/polices/DejaVuSans-secours.ttf","lib/qrgen.js","lib/jsQR.js","manifest.webmanifest","icon-192.png","icon-512.png","icon-maskable-512.png","apple-touch-icon.png","favicon.png"];

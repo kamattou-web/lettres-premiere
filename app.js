@@ -65,7 +65,8 @@ function cadre(titre,retour){$("#titreBarre").textContent=titre;$("#retour").hid
 
 function rendre(){stopLecture();clearInterval(window._chr);main.onclick=null;document.onkeydown=null;const h=location.hash||"#/";const p=h.slice(2).split("/");
   if(!S.profil.cree&&p[0]!=="reglages")return accueilPremier();
-  switch(p[0]){case "":return accueil();case "m":return matiere(p[1]);case "c":return competence(p[1]);case "j":return jeu(p[1],p[2]);case "defi":return defi();case "photo":return photo();case "cherche":return cherche();case "parent":return parent();case "explique":return explique(p[1]);case "missions":return missions();case "mission":return mission(p[1]);case "sync":return sync();case "reglages":return reglages();case "fiche":return fiche(p[1]);case "fiches":return fichesMat(p[1]);case "carte":return carteLecon(p[1]);case "evals":return evals(p[1],p[2]);case "eval":return evalAccueil(decodeURIComponent(p[1]||""));case "scan":return scan();case "scanedit":return scanEdit(decodeURIComponent(p[1]||""));case "cartes":return carteMatiere(p[1]);default:return accueil();}}
+  if(examExpire())return finirExamen(true);
+  switch(p[0]){case "":return accueil();case "m":return matiere(p[1]);case "c":return competence(p[1]);case "j":return jeu(p[1],p[2]);case "defi":return defi();case "photo":return photo();case "cherche":return cherche();case "parent":return parent();case "explique":return explique(p[1]);case "missions":return missions();case "mission":return mission(p[1]);case "sync":return sync();case "reglages":return reglages();case "fiche":return fiche(p[1]);case "fiches":return fichesMat(p[1]);case "carte":return carteLecon(p[1]);case "evals":return evals(p[1],p[2]);case "eval":return evalAccueil(decodeURIComponent(p[1]||""));case "scan":return scan();case "examens":return examens();case "examen-nouveau":return examenNouveau();case "examen-pret":return examenPret();case "examen-passe":return examenPasse();case "examen":return examenResultat(p[1]);case "scanedit":return scanEdit(decodeURIComponent(p[1]||""));case "cartes":return carteMatiere(p[1]);default:return accueil();}}
 
 /* ───────── premier lancement ───────── */
 function accueilPremier(){cadre("Bienvenue",false);const av=["🦉","🦊","🐬","🐙","🌙","🪐","🔭","🧪","🌿","🎧"];
@@ -85,6 +86,7 @@ ${rv.length?`<div class="carte revoir"><h3>⏰ À revoir aujourd'hui</h3><p clas
 ${MAT.filter(m=>m.L().length&&!m.option).map(m=>`<button class="matiere m-${m.k}" data-go="#/m/${m.k}"><span class="emo" aria-hidden="true">${m.emo}</span><span><b>${m.nom}</b><small>${m.L().length} compétences</small></span></button>`).join("")}
 </div>
 ${MAT.filter(m=>m.option&&m.L().length).map(m=>`<p style="margin-top:12px"><button class="gros-btn mission-btn" data-go="#/m/${m.k}">${m.emo} ${m.nom} <small style="display:block;font-weight:400">Parcours facultatif</small></button></p>`).join("")}${(C.missions||[]).length?`<p style="margin-top:12px"><button class="gros-btn mission-btn" data-go="#/missions">🧭 Missions</button></p>`:""}
+${S.examEnCours?blocEnCours():""}<p style="margin-top:12px"><button class="gros-btn ex-accueil" data-go="#/examens">🎓 Examen blanc</button></p>
 <div class="grille2" style="margin-top:12px">
 <button class="gros-btn secondaire" data-go="#/defi">🎲 Défi mélangé</button>
 <button class="gros-btn secondaire ev-accueil" data-go="#/evals/outil">📝 Évaluations</button>
@@ -174,7 +176,8 @@ function enregistrer(res,n){const g={};res.forEach(r=>{const k=r.comp+"|"+(n||r.
   for(const k in g){const [id,et]=k.split("|");const r=g[k].b/g[k].t;S.comp[id]=S.comp[id]||{};const e=S.comp[id][et]||{boite:0,essais:0,reussis:0};
     e.essais+=g[k].t;e.reussis+=g[k].b;e.dernier=Date.now();e.dernierRatio=r;
     if(r>=.75)e.boite=Math.min(5,e.boite+1);else if(r<.5)e.boite=Math.max(1,e.boite-1);else e.boite=Math.max(1,e.boite);
-    e.prochain=Date.now()+INTERVALLES[e.boite-1]*JOUR-3600000;S.comp[id][et]=e;}}
+    e.prochain=Date.now()+INTERVALLES[e.boite-1]*JOUR-3600000;S.comp[id][et]=e;
+    S.trav=S.trav||{};const tj=S.trav[id]=S.trav[id]||[];if(!tj.includes(auj())){tj.push(auj());if(tj.length>60)tj.shift();}}}
 
 /* ───────── photo des devoirs ───────── */
 let worker=null;
@@ -368,13 +371,15 @@ ${SR&&!srLocale()?`<div class="interrupteur"><label for="rd" style="margin:0">Tr
 <label for="rv">Voix de lecture</label><select id="rv">${voixFr.length?voixFr.map(v=>`<option ${v.name===S.reglages.voix?"selected":""}>${esc(v.name)}</option>`).join(""):"<option>Voix de l'appareil</option>"}</select>
 <p><button class="gros-btn secondaire" id="test">🔊 Essayer la voix</button></p>
 <p class="petit">Astuce iPad : Réglages › Accessibilité › Contenu énoncé › Voix › Français, pour télécharger une voix « améliorée » plus agréable.</p></div>
+${blocPin()}
 <p><button class="gros-btn primaire" id="ok">Enregistrer</button></p>
 ${blocMaj()}
 <p class="petit" style="text-align:center">Lettres à une lycéenne — gratuit, sans compte, hors ligne. Aucune donnée ne quitte l'appareil.</p>`);
   let a=S.profil.avatar;$("#avs").onclick=e=>{const b=e.target.closest("[data-av]");if(!b)return;a=b.dataset.av;document.querySelectorAll("#avs button").forEach(x=>x.setAttribute("aria-pressed",x===b));};
   $("#test").onclick=()=>{S.reglages.voix=$("#rv").value;parler("Bonjour ! Je lis tes leçons à voix haute.");};
   brancherMaj();
-  $("#ok").onclick=()=>{S.profil.prenom=$("#pn").value.trim().slice(0,20);S.profil.avatar=a;S.profil.cree=S.profil.cree||Date.now();S.reglages.grand=$("#rg").checked;S.reglages.contraste=$("#rc").checked;S.reglages.sons=$("#rs").checked;S.reglages.voix=$("#rv").value;if($("#rd"))S.reglages.dictee=$("#rd").checked;C.profil=S.profil;sauver();appliquerReglages();toast("C'est enregistré.");aller("#/");};}
+  brancherPin();
+  $("#ok").onclick=async()=>{if(!(await lirePin()))return;S.profil.prenom=$("#pn").value.trim().slice(0,20);S.profil.avatar=a;S.profil.cree=S.profil.cree||Date.now();S.reglages.grand=$("#rg").checked;S.reglages.contraste=$("#rc").checked;S.reglages.sons=$("#rs").checked;S.reglages.voix=$("#rv").value;if($("#rd"))S.reglages.dictee=$("#rd").checked;C.profil=S.profil;sauver();appliquerReglages();toast("C'est enregistré.");aller("#/");};}
 
 
 /* ───────── fiches de révision ───────── */
@@ -499,14 +504,14 @@ function graphe(points,o){o=o||{};if(!points.length)return `<p class="vide-msg">
   s+=`</svg><p class="ev-legende"><span style="color:#2563EB">● note sur 20</span> · <span style="color:#B45309">▮ durée</span>${o.mix?` · <span style="color:#B45309">●</span> point orange : évaluation de classe`:""}</p>`;return s;}
 const pointsDe=(id,type)=>essais(id).map(a=>({d:a.d,note:note20(a),dur:a.dur,type}));
 /* par compétence : chaque essai d'une évaluation qui touche la compétence (questions de cette compétence seulement) */
-function pointsComp(cid){const out=[];for(const id in S.evals){const t=id.startsWith("o:")?"outil":"classe";for(const a of S.evals[id]){let pts=0,sur=0,dur=0;(a.q||[]).forEach(x=>{if(x.c===cid){pts+=x.p;sur+=x.s;dur+=x.t;}});if(sur)out.push({d:a.d,note:Math.round(pts/sur*200)/10,dur,type:t});}}return out.sort((a,b)=>a.d-b.d);}
+function pointsComp(cid){const out=[];for(const id in S.evals){const t=id.startsWith("o:")?"outil":"classe";for(const a of S.evals[id]){let pts=0,sur=0,dur=0;(a.q||[]).forEach(x=>{if(x.c===cid){pts+=x.p;sur+=x.s;dur+=x.t;}});if(sur)out.push({d:a.d,note:Math.round(pts/sur*200)/10,dur,type:t});}}return out.concat(pointsExamens(cid)).sort((a,b)=>a.d-b.d);}
 
 /* ── listes ── */
 function evals(onglet,filtre){onglet=onglet||"outil";cadre("Évaluations",true);const mats=MAT.filter(m=>m.L().length);
   const tabs=`<div class="ev-onglets" role="tablist">${["outil","classe"].map(t=>`<button role="tab" aria-selected="${t===onglet}" class="ev-onglet ev-${t}${t===onglet?" actif":""}" data-go="#/evals/${t}">${EV[t].emo} ${EV[t].nom}</button>`).join("")}</div>`;
   const filt=`<label class="petit" for="evf">Matière</label><select id="evf"><option value="">Toutes</option>${mats.map(m=>`<option value="${m.k}"${filtre===m.k?" selected":""}>${esc(m.nom)}</option>`).join("")}</select>`;
   let h="";
-  if(onglet==="outil"){h+=`<div class="carte ev-intro ev-outil">${badgeEv("outil")}<p>${typo("Un contrôle type par leçon, comme en classe : questions de difficulté croissante, barème sur 20, durée conseillée, corrigé détaillé. Sujet vierge et corrigé en PDF ou Word.")}</p>${filt}</div>`;
+  if(onglet==="outil"){h+=`<div class="carte ev-intro ev-outil">${badgeEv("outil")}<p>${typo("Un contrôle type par leçon, comme en classe : questions de difficulté croissante, barème sur 20, durée conseillée, corrigé détaillé. Sujet vierge et corrigé en PDF ou Word.")}</p><p><button class="gros-btn ex-accueil" data-go="#/examens">🎓 ${typo("Examen blanc : plusieurs leçons, conditions du jour J")}</button></p>${filt}</div>`;
     for(const M of mats.filter(m=>!filtre||m.k===filtre)){const doms=[...new Set(M.L().map(c=>c.dom))];h+=`<h3 class="ev-mat">${M.emo} ${typo(M.nom)}</h3>`;let dom="";
       for(const c of M.L().slice().sort((x,y)=>doms.indexOf(x.dom)-doms.indexOf(y.dom))){if(c.dom!==dom&&c.dom){dom=c.dom;h+=`<div class="dom">${typo(dom)}</div>`;}const ss=["A","B"].filter(s=>s==="A"||controle(c,s));
         h+=`<div class="ev-ligne ev-outil"><span class="emo" aria-hidden="true">${c.icone||"📘"}</span><span class="txt"><b>${typo(c.titre)}</b><small>${ss.map(s=>{const a=essais("o:"+c.id+":"+s);return `Sujet ${s}${a.length?" · "+note20(a[a.length-1])+"/20":""}`;}).join(" · ")}</small></span><span class="ev-btns">${ss.map(s=>`<button class="ev-mini" data-go="#/eval/o:${c.id}:${s}" aria-label="Sujet ${s} : ${esc(c.titre)}">${s}</button>`).join("")}</span></div>`;}}}
@@ -586,14 +591,14 @@ async function imageSvg(svg){let s=svg;if(!/xmlns=/.test(s))s=s.replace("<svg",'
 const enB64=u=>{let s="";for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s);};
 const dataVersU8=d=>{const s=atob(d.split(",")[1]);const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u;};
 const tailleImg=d=>new Promise(ok=>{const im=new Image();im.onload=()=>ok({w:im.naturalWidth,h:im.naturalHeight});im.onerror=()=>ok({w:400,h:300});im.src=d;});
-async function preparerExport(E){const L=[];for(const q of E.qs){const x={pts:q.pts,et:q.et};
+async function preparerExport(E){const L=[];for(const q of E.qs){const x={pts:q.pts,et:q.et,entete:q.entete||null,partie:q.partie||null};
   if(E.type==="outil"){x.runs=htmlRuns(sansSvg(q.q));x.choix=q.type==="choix"?q.choix.map(c=>htmlRuns(c)):null;x.unite=q.unite||"";x.rep=htmlRuns(affRep(q)+(q.unite?"\u00A0"+q.unite:""));x.expl=htmlRuns(q.expl||"");const sv=svgDe(q.q);if(sv){try{const p=await imageSvg(sv);x.img={url:"data:image/png;base64,"+enB64(p.data),data:p.data,w:p.w,h:p.h,jpeg:false};}catch(e){}}}
   else{x.runs=[{t:q.t}];x.choix=null;x.rep=null;x.expl=q.corr?[{t:q.corr}]:null;if(q.fig){const t=await tailleImg(q.fig);x.img={url:q.fig,data:dataVersU8(q.fig),w:t.w,h:t.h,jpeg:/^data:image\/jpe?g/.test(q.fig)};}}
   L.push(x);}return L;}
 const LETTRES="abcdefgh";
 async function exporterEval(btn,E,fmt,corrige){if(btn.disabled)return;const lib=btn.innerHTML;btn.disabled=true;btn.innerHTML="⏳ Préparation…";
-  try{const L=await preparerExport(E);const sur=E.qs.reduce((t,q)=>t+q.pts,0);const titre=(E.type==="outil"?"Contrôle":"Évaluation")+" · "+E.titre.replace(/<[^>]+>/g,"")+(E.sujet?" · sujet "+E.sujet:"")+(corrige?" · corrigé":"");
-    const info=`${E.qs.length} questions · barème sur ${sur} · durée conseillée ${E.min||Math.max(5,Math.ceil(E.qs.length*2.5/5)*5)} min`;
+  try{const L=await preparerExport(E);const sur=E.qs.reduce((t,q)=>t+q.pts,0);const titre=E.titreExport||(E.type==="outil"?"Contrôle":"Évaluation")+" · "+E.titre.replace(/<[^>]+>/g,"")+(E.sujet?" · sujet "+E.sujet:"")+(corrige?" · corrigé":"");
+    const info=E.infoExport||`${E.qs.length} questions · barème sur ${sur} · durée conseillée ${E.min||Math.max(5,Math.ceil(E.qs.length*2.5/5)*5)} min`;
     const blob=fmt==="pdf"?await evalPDF(E,L,titre,info,corrige):evalDOCX(E,L,titre,info,corrige);
     const nom=F.nomFichier(titre,fmt==="pdf"?"pdf":"docx").replace(/^Fiche - /,"");const r=await F.livrer(blob,nom);
     if(r==="geste"){btn.innerHTML="📤 Toucher pour enregistrer le fichier";btn.disabled=false;btn.onclick=()=>{F.partagerMaintenant(blob,nom);btn.innerHTML=lib;btn.onclick=e=>exporterEval(e.currentTarget,E,fmt,corrige);};return;}
@@ -601,11 +606,12 @@ async function exporterEval(btn,E,fmt,corrige){if(btn.disabled)return;const lib=
   catch(e){console.error(e);toast("Le fichier n'a pas pu être préparé. Réessaie.");}btn.disabled=false;btn.innerHTML=lib;}
 const pdfR=rs=>rs.map(r=>{const o={text:r.t};if(r.b)o.bold=true;if(r.i)o.italics=true;if(r.sup)o.sup=true;if(r.sub)o.sub=true;return o;});
 async function evalPDF(E,L,titre,info,corrige){const pm=await F.preparerPDF();const acc=EV[E.type].coul,c=[];
-  c.push({text:(E.type==="outil"?"📘 ".slice(2)+F.config.nomApp+" · évaluation de l'outil":"Évaluation de classe · document personnel").toUpperCase(),fontSize:8.5,color:acc,characterSpacing:.6});
+  c.push({text:(E.type==="outil"?"📘 ".slice(2)+F.config.nomApp+(E.bandeau||" · évaluation de l'outil"):"Évaluation de classe · document personnel").toUpperCase(),fontSize:8.5,color:acc,characterSpacing:.6});
   c.push({text:titre,fontSize:18,bold:true,margin:[0,2,0,2]},{text:info,fontSize:10,color:"#5B6272",margin:[0,0,0,6]});
   if(!corrige)c.push({columns:[{text:"Nom : ………………………………………",fontSize:10},{text:"Date : ……………………",fontSize:10},{text:"Note : ……… / 20",fontSize:10,alignment:"right"}],margin:[0,0,0,6]});
   c.push({canvas:[{type:"line",x1:0,y1:0,x2:515,y2:0,lineWidth:1.2,lineColor:acc}],margin:[0,0,0,10]});
-  L.forEach((x,k)=>{const bloc=[{text:[{text:`Question ${k+1}`,bold:true,color:acc},{text:`   (${String(x.pts).replace(".",",")} pt${x.pts>1?"s":""})`,color:"#5B6272",fontSize:9.5}],margin:[0,0,0,3]},{text:pdfR(x.runs),margin:[0,0,0,4]}];
+  L.forEach((x,k)=>{if(x.partie)c.push({text:x.partie.toUpperCase(),fontSize:9.5,bold:true,color:"#5B6272",characterSpacing:.5,margin:[0,6,0,4]});if(x.entete)c.push({text:x.entete,fontSize:13.5,bold:true,color:acc,margin:[0,4,0,8],headlineLevel:1});
+    const bloc=[{text:[{text:`Question ${k+1}`,bold:true,color:acc}].concat(x.pts==null?[]:[{text:`   (${String(x.pts).replace(".",",")} pt${x.pts>1?"s":""})`,color:"#5B6272",fontSize:9.5}]),margin:[0,0,0,3]},{text:pdfR(x.runs),margin:[0,0,0,4]}];
     if(x.img)bloc.push({image:x.img.url,fit:[Math.min(300,x.img.w),Math.min(220,x.img.h)],margin:[0,2,0,6]});
     if(x.choix)bloc.push({ul:x.choix.map((ch,j)=>({text:[{text:LETTRES[j]+") ",bold:true}].concat(pdfR(ch)),margin:[0,1,0,1]})),type:"none",margin:[6,0,0,4]});
     if(corrige){if(x.rep)bloc.push({text:[{text:"Réponse : ",bold:true,color:"#15803D"}].concat(pdfR(x.rep)),margin:[0,2,0,2]});if(x.expl)bloc.push({text:[{text:"Explication : ",bold:true}].concat(pdfR(x.expl)),margin:[0,0,0,2],color:"#33384A"});}
@@ -613,14 +619,14 @@ async function evalPDF(E,L,titre,info,corrige){const pm=await F.preparerPDF();co
     else bloc.push({text:"Ma réponse : ……",fontSize:10,color:"#5B6272",margin:[0,0,0,2]});
     c.push({stack:bloc,unbreakable:true,margin:[0,0,0,12]});});
   const d={pageSize:"A4",pageMargins:[40,36,40,42],info:{title:titre,author:F.config.nomApp},defaultStyle:{font:"Fiche",fontSize:11,lineHeight:1.2,color:"#1B2333"},content:c,
-    footer:(p,n)=>({columns:[{text:E.type==="outil"?F.config.nomApp+" · évaluation de l'outil":"Document personnel · ne pas diffuser",color:"#8A8FA0"},{text:p+" / "+n,alignment:"right",color:"#8A8FA0"}],fontSize:8,margin:[40,14,40,0]})};
+    footer:(p,n)=>({columns:[{text:E.type==="outil"?F.config.nomApp+(E.bandeau||" · évaluation de l'outil"):"Document personnel · ne pas diffuser",color:"#8A8FA0"},{text:p+" / "+n,alignment:"right",color:"#8A8FA0"}],fontSize:8,margin:[40,14,40,0]})};
   return new Promise((ok,ko)=>{try{pm.createPdf(d).getBlob(ok);}catch(e){ko(e);}});}
 function evalDOCX(E,L,titre,info,corrige){const X=s=>String(s).replace(/[&<>"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));const hx=E.type==="outil"?"2563EB":"B45309";
   const R=(rs,o)=>rs.map(r=>`<w:r><w:rPr>${r.b||(o&&o.b)?"<w:b/>":""}${r.i?"<w:i/>":""}${o&&o.c?`<w:color w:val="${o.c}"/>`:""}${o&&o.sz?`<w:sz w:val="${o.sz}"/><w:szCs w:val="${o.sz}"/>`:""}${r.sup?'<w:vertAlign w:val="superscript"/>':r.sub?'<w:vertAlign w:val="subscript"/>':""}</w:rPr><w:t xml:space="preserve">${X(r.t)}</w:t></w:r>`).join("");
   const P=(inner,pp)=>`<w:p><w:pPr>${pp||""}<w:spacing w:before="0" w:after="80"/></w:pPr>${inner}</w:p>`;const T=t=>[{t}];
-  let b=P(R(T((E.type==="outil"?F.config.nomApp+" · évaluation de l'outil":"Évaluation de classe · document personnel").toUpperCase()),{c:hx,sz:17}))+P(R(T(titre),{b:true,sz:36}))+P(R(T(info),{c:"5B6272",sz:20}));
+  let b=P(R(T((E.type==="outil"?F.config.nomApp+(E.bandeau||" · évaluation de l'outil"):"Évaluation de classe · document personnel").toUpperCase()),{c:hx,sz:17}))+P(R(T(titre),{b:true,sz:36}))+P(R(T(info),{c:"5B6272",sz:20}));
   if(!corrige)b+=P(R(T("Nom : ………………………………    Date : ……………    Note : ……… / 20"),{sz:21}));
-  const imgs=[];L.forEach((x,k)=>{b+=P(R(T(`Question ${k+1}`),{b:true,c:hx})+R(T(`   (${String(x.pts).replace(".",",")} pt${x.pts>1?"s":""})`),{c:"5B6272",sz:19}),"<w:keepNext/>")+P(R(x.runs),"<w:keepNext/>");
+  const imgs=[];L.forEach((x,k)=>{if(x.partie)b+=P(R(T(x.partie.toUpperCase()),{b:true,c:"5B6272",sz:19}),"<w:keepNext/>");if(x.entete)b+=P(R(T(x.entete),{b:true,c:hx,sz:27}),"<w:keepNext/>");b+=P(R(T(`Question ${k+1}`),{b:true,c:hx})+(x.pts==null?"":R(T(`   (${String(x.pts).replace(".",",")} pt${x.pts>1?"s":""})`),{c:"5B6272",sz:19})),"<w:keepNext/>")+P(R(x.runs),"<w:keepNext/>");
     if(x.img){const n=imgs.length;imgs.push(x.img);const w=Math.min(300,x.img.w),h=w*x.img.h/x.img.w;b+=P(F.wImage("rIdI"+n,200+n,w,h,"Figure "+(k+1)));}
     if(x.choix)x.choix.forEach((ch,j)=>{b+=P(R([{t:LETTRES[j]+") ",b:true}])+R(ch),'<w:ind w:left="360"/>');});
     if(corrige){if(x.rep)b+=P(R(T("Réponse : "),{b:true,c:"15803D"})+R(x.rep));if(x.expl)b+=P(R(T("Explication : "),{b:true})+R(x.expl));}
@@ -731,11 +737,273 @@ function resumeEvals(jours){const lim=Date.now()-(jours||3650)*JOUR;const r={out
   for(const a of S.evals[id])if(a.d>=lim)r[t].push({id,titre:E?E.titre+(E.sujet?" (sujet "+E.sujet+")":""):(t==="classe"?"Évaluation de classe supprimée":id),note:note20(a),dur:a.dur,d:a.d});}
   r.outil.sort((a,b)=>b.d-a.d);r.classe.sort((a,b)=>b.d-a.d);return r;}
 function blocEvalsBilan(){const r=resumeEvals(30);const lst=(t)=>r[t].length?`<ul>${r[t].slice(0,8).map(x=>`<li>${typo(esc(x.titre))} : <b>${x.note}/20</b> en ${fmtDur(x.dur)} · ${new Date(x.d).toLocaleDateString("fr-FR")}</li>`).join("")}</ul>`:`<p class="vide-msg">Aucune sur les 30 derniers jours.</p>`;
-  return `<div class="carte"><h3>📝 Évaluations (30 jours)</h3><div class="ev-bilan ev-outil"><p>${badgeEv("outil")}</p>${lst("outil")}</div><div class="ev-bilan ev-classe"><p>${badgeEv("classe")}</p>${lst("classe")}</div><p><button class="gros-btn secondaire" data-go="#/evals/outil">Voir toutes les évaluations</button></p></div>`;}
-function texteEvalsBilan(){const r=resumeEvals(7);const f=t=>r[t].length?r[t].map(x=>`${x.titre} ${x.note}/20 en ${fmtDur(x.dur)}`).join(" ; "):"aucune";return `\nÉvaluations de l'outil : ${f("outil")}.\nÉvaluations de classe (privées) : ${f("classe")}.`;}
+  return `<div class="carte"><h3>📝 Évaluations (30 jours)</h3><div class="ev-bilan ev-outil"><p>${badgeEv("outil")}</p>${lst("outil")}</div><div class="ev-bilan ev-classe"><p>${badgeEv("classe")}</p>${lst("classe")}</div>${blocExamensBilan()}<p><button class="gros-btn secondaire" data-go="#/evals/outil">Voir toutes les évaluations</button></p></div>`;}
+function blocExamensBilan(){const L=S.examens.filter(R=>R.d>=Date.now()-30*JOUR).slice().reverse();return L.length?`<div class="ev-bilan ev-outil"><p>${badgeEx()}</p><ul>${L.slice(0,8).map(R=>`<li>${typo(esc(R.titre))} : <b>${virg(R.n20)}/20</b> en ${fmtDur(R.dur)} sur ${fmtMin(R.min)} · ${new Date(R.d).toLocaleDateString("fr-FR")}</li>`).join("")}</ul></div>`:"";}
+function texteEvalsBilan(){const r=resumeEvals(7);const f=t=>r[t].length?r[t].map(x=>`${x.titre} ${x.note}/20 en ${fmtDur(x.dur)}`).join(" ; "):"aucune";return `\nÉvaluations de l'outil : ${f("outil")}.\nÉvaluations de classe (privées) : ${f("classe")}.`+(()=>{const L=S.examens.filter(R=>R.d>=Date.now()-7*JOUR);return L.length?`\nExamens blancs : ${L.map(R=>`${R.titre} ${virg(R.n20)}/20 en ${fmtDur(R.dur)}`).join(" ; ")}.`:"";})();}
 window.APP={MAT,parId,fichesTrio,avecCartes,carteDe,controle,evParId,lireClasse,ecrireClasse,filtrerLignes,decouper,pointsComp,compacter,decompacter,fusionner,etat:()=>S};
 /* ───────── mises à jour ───────── */
-const VERSION="4.1.0";
+
+/* ───────── 🎓 examen blanc ─────────
+   Composé à partir des seuls exercices déjà relus de l'outil (aucun exercice nouveau).
+   Conditions d'examen : un compte à rebours global, pause seulement avec le code parent, aucune aide ni correction avant la fin,
+   copie rendue automatiquement à zéro, navigation libre et brouillon. Tout reste sur l'appareil. */
+S.examens=S.examens||[];S.trav=S.trav||{};
+const ETOILES=["","★","★★","★★★"];
+const hq=s=>{let h=5381;for(const ch of String(s))h=(Math.imul(h,33)^ch.charCodeAt(0))|0;return (h>>>0).toString(36);};
+const domIn=(m,doms)=>c=>c.m===m&&!c.niveau===!doms.tle&&doms.l.includes(c.dom);
+const FMT=EV.enfant?{
+  "6e-fr":{nom:"Français · format des évaluations nationales de 6e",court:"Français · format 6e",min:50,parPt:.8,
+    src:"Même durée (50 minutes de travail effectif) et mêmes domaines que la séquence de français des évaluations nationales de 6e (Éduscol, 2026) : compréhension de l'écrit et étude de la langue. Ce ne sont pas les exercices officiels, qui ne sont pas publics, et l'épreuve n'est pas adaptative. La compréhension de l'oral n'est pas simulée.",
+    parts:[{nom:"Compréhension de l'écrit",exos:[{t:"Lire et comprendre",pts:5,f:domIn("fr",{l:["Lire et écrire"]})}]},
+      {nom:"Étude de la langue",exos:[{t:"Grammaire",pts:5,f:domIn("fr",{l:["Grammaire"]})},{t:"Conjugaison",pts:5,f:domIn("fr",{l:["Conjugaison"]})},{t:"Orthographe et lexique",pts:5,f:domIn("fr",{l:["Orthographe","Lexique"]})}]}]},
+  "6e-ma":{nom:"Maths · format des évaluations nationales de 6e",court:"Maths · format 6e",min:50,parPt:.8,
+    src:"Même durée (50 minutes de travail effectif) et mêmes domaines que la séquence de mathématiques des évaluations nationales de 6e (Éduscol, 2026) : nombres et calculs, grandeurs et mesures, espace et géométrie. Ce ne sont pas les exercices officiels, qui ne sont pas publics, et l'épreuve n'est pas adaptative.",
+    parts:[{nom:"Mathématiques",exos:[{t:"Nombres et calculs",pts:8,f:domIn("maths",{l:["Nombres et calculs"]})},{t:"Grandeurs et mesures",pts:6,f:domIn("maths",{l:["Grandeurs et mesures"]})},{t:"Espace et géométrie",pts:6,f:domIn("maths",{l:["Espace et géométrie"]})}]}]},
+  "periode":{nom:"Contrôle de fin de période · maths et français",court:"Fin de période",min:45,parPt:.6,
+    src:"Format maison, pas un format officiel : 45 minutes, maths puis français, comme un contrôle de fin de période.",
+    parts:[{nom:"Mathématiques",exos:[{t:"Calcul",pts:5,f:domIn("maths",{l:["Nombres et calculs"]})},{t:"Mesures et géométrie",pts:5,f:domIn("maths",{l:["Grandeurs et mesures","Espace et géométrie"]})}]},
+      {nom:"Français",exos:[{t:"Grammaire et conjugaison",pts:5,f:domIn("fr",{l:["Grammaire","Conjugaison"]})},{t:"Orthographe, lexique et lecture",pts:5,f:domIn("fr",{l:["Orthographe","Lexique","Lire et écrire"]})}]}]}
+}:{
+  "anticipee":{nom:"Épreuve anticipée de mathématiques · fin de Première",court:"Anticipée de maths",min:120,parPt:2,calc:"Calculatrice interdite pendant toute l'épreuve.",
+    src:"Note de service du 11 septembre 2026 (BO spécial n° 4 du 17 septembre 2026), sujet de spécialité : 2 heures, sans calculatrice ; partie 1, automatismes en questions à réponses courtes, sur 6 points ; partie 2, deux ou trois exercices indépendants, sur 14 points. Elle s'applique à l'épreuve passée en juin 2027 (session 2028). La répartition des 14 points entre les exercices est indicative : le sujet officiel la fixe.",
+    parts:[{nom:"Partie 1 · Automatismes",exos:[{t:"Questions à réponses courtes",pts:6,et:[1,2],f:c=>c.m==="maths"&&!c.niveau&&["Automatismes","Bases de seconde à consolider"].includes(c.dom)}]},
+      {nom:"Partie 2 · Exercices",tirage:{pts:[5,5,4],themes:[{t:"Algèbre",f:domIn("maths",{l:["Algèbre","Raisonner"]})},{t:"Analyse",f:domIn("maths",{l:["Analyse"]})},{t:"Géométrie",f:domIn("maths",{l:["Géométrie"]})},{t:"Probabilités et statistiques",f:domIn("maths",{l:["Probabilités et statistiques"]})}]}}]},
+  "spe-tle":{nom:"Spécialité mathématiques · Terminale",court:"Spé maths Tle",min:240,parPt:2,calc:"Le sujet officiel précise si la calculatrice est autorisée.",
+    src:"Note de service du 11 septembre 2026 (BO n° 4 du 2026) : 4 heures, quatre exercices indépendants, chacun noté de 4 à 8 points, sur 20. Programme de Terminale du BO n° 14 du 2 avril 2026.",
+    parts:[{nom:"Épreuve écrite",tirage:{pts:[6,5,5,4],themes:[{t:"Suites",f:domIn("maths",{tle:1,l:["Analyse — Suites"]})},{t:"Fonctions et dérivation",f:domIn("maths",{tle:1,l:["Analyse — Fonctions","Analyse — Dérivation"]})},{t:"Équations différentielles et calcul intégral",f:domIn("maths",{tle:1,l:["Analyse — Équations différentielles","Analyse — Calcul intégral"]})},{t:"Dénombrement et probabilités",f:domIn("maths",{tle:1,l:["Combinatoire et dénombrement","Probabilités"]})},{t:"Géométrie dans l'espace",f:domIn("maths",{tle:1,l:["Géométrie dans l'espace"]})}]}}]},
+  "pc-tle":{nom:"Physique-chimie · Terminale, partie écrite",court:"PC Tle",min:210,parPt:2,calc:"Le sujet officiel précise si la calculatrice est autorisée.",
+    src:"Note de service du 11 septembre 2026 (BO spécial n° 4 du 17 septembre 2026, NOR MENE2622644N) : partie écrite de 3 h 30, trois exercices indépendants, sur 20 ; elle compte pour 80 % de la note. La partie pratique (ECE, 1 h) n'est pas simulée. La répartition des points entre les exercices est indicative.",
+    parts:[{nom:"Partie écrite",tirage:{pts:[7,7,6],themes:[{t:"Constitution et transformations de la matière",f:domIn("pc",{tle:1,l:["Constitution et transformations de la matière"]})},{t:"Mouvement et interactions",f:domIn("pc",{tle:1,l:["Mouvement et interactions"]})},{t:"L'énergie : conversions et transferts",f:domIn("pc",{tle:1,l:["L'énergie : conversions et transferts"]})},{t:"Ondes et signaux",f:domIn("pc",{tle:1,l:["Ondes et signaux"]})}]}}]},
+  "svt-tle":{nom:"SVT · Terminale, partie écrite",court:"SVT Tle",min:210,parPt:2,sur:13,
+    src:"Note de service du 11 septembre 2026 (BO spécial n° 4 du 17 septembre 2026, NOR MENE2622653N) : partie écrite de 3 h 30 sur 15 points, exercice 1 sur 6 points, exercice 2 sur 7 points, et 2 points de maîtrise de la langue ; la partie pratique (ECE) compte pour 5 points. Ici, les 13 points des deux exercices sont ramenés sur 20 ; la langue et l'ECE ne sont pas simulées.",
+    parts:[{nom:"Partie écrite",tirage:{pts:[6,7],noms:["Exercice 1","Exercice 2, plus exigeant"],ets:[[1,2,3],[2,3]],themes:["Génétique et évolution","À la recherche du passé géologique","Les climats de la Terre","De la plante sauvage à la plante domestiquée","Comportements, mouvement et système nerveux","Produire le mouvement","Comportements et stress"].map(d=>({t:d,f:domIn("svt",{tle:1,l:[d]})}))}}]}};
+/* ── tirage des questions ── */
+const recents=()=>{const s=new Set();S.examens.slice(-3).forEach(R=>R.exos.forEach(x=>x.qs.forEach(q=>{if(q.r)s.add(q.r[0]+"|"+q.r[1]);})));return s;};
+function qDeRef(c,k,o){const e=c.ex[k];const base=[e[2],...e[3]];return {type:"choix",q:e[1],rep:e[2],choix:(o||base.map((_,i)=>i)).map(i=>base[i]),expl:e[4],et:e[0],comp:c.id,en:e[5]&&e[5].en,r:[c.id,k,hq(e[1]),o]};}
+function genQ(c,et,vus){let q,n=0;do{q=C.jeuxMaths[U.P(c.jeux)](et);n++;}while(n<12&&vus.has(q.q));vus.add(q.q);q.et=et;q.comp=c.id;return q;}
+/* n questions tirées dans les leçons L, de la plus facile à la plus difficile, réparties entre les leçons */
+function tirer(L,n,ets,pris,rec,vus){ets=ets||[1,2,3];const out=[];if(!L.length||n<=0)return out;
+  const parts=ets.length===3?[Math.round(n*.3),0,Math.round(n*.3)]:ets.length===2?[Math.ceil(n/2),Math.floor(n/2)]:[n];if(ets.length===3)parts[1]=n-parts[0]-parts[2];
+  const cand=(et,m)=>{const g=U.mel(L).map(c=>c.ex?U.mel(c.ex.map((e,k)=>k).filter(k=>c.ex[k][0]===et&&!pris.has(c.id+"|"+k))).sort((a,b)=>rec.has(c.id+"|"+a)-rec.has(c.id+"|"+b)).map(k=>({c,k})):Array.from({length:m},()=>({c,gen:1})));
+    const l=[];for(let i=0;g.some(x=>x.length>i);i++)g.forEach(x=>{if(x[i])l.push(x[i]);});return l;};
+  const prendre=(et,m)=>{let k=0;const l=cand(et,m);for(const x of l){if(k>=m)break;if(x.gen){out.push(genQ(x.c,et,vus));k++;continue;}
+      pris.add(x.c.id+"|"+x.k);const e=x.c.ex[x.k];out.push(qDeRef(x.c,x.k,U.mel(Array.from({length:1+e[3].length},(_,i)=>i))));k++;}return m-k;};
+  let manque=0;ets.forEach((et,i)=>{manque+=prendre(et,parts[i]);});
+  if(manque>0)for(const et of ets.slice().reverse()){manque=prendre(et,manque);if(manque<=0)break;}
+  return out.sort((a,b)=>a.et-b.et);}
+const minQ=qs=>qs.reduce((t,q)=>t+MINUTES[q.et],0);
+function arrondir20(v,sur){/* répartit sur des demi-points, total exact */let r=v.map(x=>Math.floor(x*2)/2);let reste=Math.round((sur-r.reduce((a,b)=>a+b,0))*2);const ord=v.map((x,i)=>[x*2-Math.floor(x*2),i]).sort((a,b)=>b[0]-a[0]);for(let j=0;j<reste;j++)r[ord[j%ord.length][1]]+=.5;return r;}
+function composerOfficiel(k){const F0=FMT[k];const pris=new Set(),rec=recents(),vus=new Set();const exos=[];
+  F0.parts.forEach(P=>{if(P.exos)P.exos.forEach(x=>{const L=tout().filter(x.f);exos.push({part:P.nom,t:x.t,pts:x.pts,qs:tirer(L,Math.round(x.pts*F0.parPt),x.et,pris,rec,vus)});});
+    else{const T=P.tirage;const th=U.mel(T.themes.filter(t=>tout().some(t.f))).slice(0,T.pts.length);const pts=EV.enfant?T.pts:U.mel(T.pts);
+      th.forEach((t,i)=>{const L=tout().filter(t.f);const p=T.noms?T.pts[i]:pts[i];exos.push({part:P.nom,t:(T.noms?T.noms[i]+" · ":"")+t.t,pts:p,qs:tirer(L,Math.round(p*F0.parPt),T.ets&&T.ets[i],pris,rec,vus)});});}});
+  const ex=exos.filter(x=>x.qs.length);const sur=F0.sur||20;
+  return {id:"x"+Date.now().toString(36),fmt:k,titre:F0.nom,court:F0.court,min:F0.min,minAj:Math.max(10,Math.ceil(minQ(ex.flatMap(x=>x.qs))/5)*5),calc:F0.calc||"",src:F0.src,sur,exos:ex,officiel:1};}
+function composerLibre(L,minutes,titre){const pris=new Set(),rec=recents(),vus=new Set();const ex=[];
+  const remplir=(Ls,cible,ets)=>{let n=Math.max(2,Math.round(cible/(ets&&!ets.includes(1)?3.2:2.6)));return tirer(Ls,n,ets,pris,rec,vus);};
+  if(L.length===1){const c=L[0];[[1,"Les bases",.3],[2,"Appliquer",.4],[3,"Aller plus loin",.3]].forEach(([et,t,p])=>{ex.push({part:"",t,poids:p,qs:tirer([c],Math.max(1,Math.round(minutes*p/MINUTES[et])),[et],pris,rec,vus)});});}
+  else{let g={};L.forEach(c=>{const k=c.m+"|"+c.dom;(g[k]=g[k]||[]).push(c);});let G=Object.values(g).sort((a,b)=>b.length-a.length);
+    while(G.length>4){const a=G.pop();G[G.length-1]=G[G.length-1].concat(a);}
+    const pg=.7/G.length;G.forEach(Ls=>{const doms=[...new Set(Ls.map(c=>c.dom))];ex.push({part:"",t:doms.length>2?doms.slice(0,2).join(", ")+"…":doms.join(" et "),poids:pg,qs:remplir(Ls,minutes*pg,[1,2])});});
+    ex.push({part:"",t:"Synthèse",poids:.3,qs:remplir(L,minutes*.3,[3])});}
+  const E=ex.filter(x=>x.qs.length);const tot=E.reduce((t,x)=>t+minQ(x.qs),0);const pts=arrondir20(E.map(x=>20*minQ(x.qs)/tot),20);E.forEach((x,i)=>{x.pts=pts[i];delete x.poids;});
+  const reel=Math.max(10,Math.ceil(tot/5)*5);
+  return {id:"x"+Date.now().toString(36),fmt:"libre",titre,court:titre,min:Math.min(minutes,reel),minDemande:minutes,src:"",sur:20,exos:E};}
+/* ── stockage compact : référence pour les exercices des leçons, question entière pour les générateurs ── */
+const serQ=q=>q.r?{r:q.r}:{g:JSON.parse(JSON.stringify(q))};
+function deserQ(x){if(x.g)return x.g;const [cid,k,h,o]=x.r;const c=parId(cid);if(c&&c.ex){let kk=c.ex[k]&&hq(c.ex[k][1])===h?k:c.ex.findIndex(e=>hq(e[1])===h);if(kk>=0){const e=c.ex[kk];const base=[e[2],...e[3]];return qDeRef(c,kk,o&&o.every(i=>i<base.length)&&o.length===base.length?o:null);}}
+  return {type:"choix",q:"Cette question a été retirée ou corrigée depuis l'examen.",rep:"\u0000",choix:[],expl:"",et:1,comp:cid,perdu:1};}
+const serE=E=>Object.assign({},E,{exos:E.exos.map(x=>Object.assign({},x,{qs:x.qs.map(serQ)}))});
+const deserE=E=>Object.assign({},E,{exos:E.exos.map(x=>Object.assign({},x,{qs:x.qs.map(deserQ)}))});
+const plat=E=>E.exos.flatMap((x,j)=>x.qs.map(q=>Object.assign({x:j},q)));
+/* points d'une question : part de l'exercice proportionnelle à sa difficulté */
+const ptsQ=(x,q)=>x.pts*POIDS[q.et]/x.qs.reduce((t,y)=>t+POIDS[y.et],0);
+const fmtMin=m=>m>=60?Math.floor(m/60)+" h"+(m%60?" "+String(m%60).padStart(2,"0"):""):m+" min";
+const virg=v=>String(Math.round(v*100)/100).replace(".",",");
+const pinOk=()=>!!S.reglages.pin;
+const CVX={};/* dessins du brouillon : en mémoire seulement */
+/* ── temps ── */
+const finEx=ec=>ec.t0+ec.min*60e3+ec.pauses+(ec.pause?Date.now()-ec.pause:0);
+const resteEx=ec=>Math.max(0,finEx(ec)-Date.now());
+function examExpire(){const ec=S.examEnCours;return !!(ec&&!ec.pause&&resteEx(ec)<=0);}
+/* ── historique ── */
+function examens(){cadre("Examens blancs",true);const L=S.examens.slice().reverse();const ec=S.examEnCours;
+  main.innerHTML=`${ec?blocEnCours():""}<div class="carte ev-tete ev-outil ex-tete">${badgeEx()}<h2>${typo("Examen blanc")}</h2><p>${typo(EV.enfant?"Un vrai contrôle, comme à l'école : un seul chrono, pas d'aide pendant l'épreuve, et à la fin ta note sur 20, le corrigé et ce qu'il faut revoir.":"Les conditions du jour J : un seul compte à rebours, aucune aide ni correction pendant l'épreuve, copie rendue automatiquement à la fin du temps. Ensuite : note sur 20, corrigé détaillé, diagnostic par compétence et révisions programmées.")}</p>
+<p><button class="gros-btn primaire" data-go="#/examen-nouveau">🎓 ${typo("Préparer un examen blanc")}</button></p>${pinOk()?"":`<p class="petit">${typo("🔒 Pour pouvoir mettre l'épreuve en pause, un parent crée d'abord un code dans Réglages.")}</p>`}</div>
+<div class="carte"><h3>📈 ${typo("Mes examens blancs")}</h3>${graphe(S.examens.map(R=>({d:R.d,note:R.n20,dur:R.dur,type:"outil"})),{label:"Évolution des notes d'examen blanc"})}
+${L.length?L.map(R=>`<button class="ev-ligne ev-outil" data-go="#/examen/${R.id}"><span class="emo" aria-hidden="true">🎓</span><span class="txt"><b>${typo(esc(R.titre))}</b><small>${new Date(R.d).toLocaleDateString("fr-FR")} · ${fmtDur(R.dur)} sur ${fmtMin(R.min)}${R.auto?" · rendue à la fin du temps":""}</small></span><b class="ex-note">${virg(R.n20)}/20</b></button>`).join(""):""}</div>
+<p><button class="lien-btn" data-go="#/evals/outil">← Évaluations</button></p>`;}
+const badgeEx=()=>`<span class="ev-badge ev-outil">🎓 Examen blanc · outil</span>`;
+function blocEnCours(){const ec=S.examEnCours;const r=Math.ceil(resteEx(ec)/60e3);return `<div class="carte ex-encours"><b>🎓 ${typo("Examen blanc en cours")}</b><p class="petit">${typo(esc(ec.E.court||ec.E.titre))} · ${ec.pause?"en pause":"il reste "+fmtMin(r)}</p><p style="margin:6px 0 0"><button class="gros-btn primaire" data-go="#/examen-passe">${typo("Reprendre l'épreuve")}</button></p></div>`;}
+/* ── choisir le périmètre ── */
+let CHOIX={mode:"lecons",lecons:new Set(),per:"mois",du:"",au:"",fmt:"",min:0};
+function lecTravaillees(d0,d1){const ids=new Set();for(const id in S.trav)if(S.trav[id].some(j=>j>=d0&&j<=d1))ids.add(id);
+  for(const id in S.comp)for(const n in S.comp[id]){const e=S.comp[id][n];const j=e.dernier?new Date(e.dernier).toISOString().slice(0,10):"";if(j&&j>=d0&&j<=d1)ids.add(id);}
+  for(const id in S.evals)S.evals[id].forEach(a=>{const j=new Date(a.d).toISOString().slice(0,10);if(j>=d0&&j<=d1)(a.q||[]).forEach(x=>{if(x.c)ids.add(x.c);});});
+  return [...ids].map(parId).filter(c=>c&&(c.ex&&c.ex.length||c.jeux));}
+function bornes(){const d=new Date(),iso=x=>x.toISOString().slice(0,10);if(CHOIX.per==="7"){const a=new Date(d);a.setDate(a.getDate()-6);return [iso(a),iso(d)];}
+  if(CHOIX.per==="mois")return [iso(new Date(Date.UTC(d.getFullYear(),d.getMonth(),1))),iso(d)];
+  if(CHOIX.per==="moisprec")return [iso(new Date(Date.UTC(d.getFullYear(),d.getMonth()-1,1))),iso(new Date(Date.UTC(d.getFullYear(),d.getMonth(),0)))];
+  return [CHOIX.du||"0000",CHOIX.au||"9999"];}
+const DUREES=EV.enfant?[20,30,45,60]:[30,60,90,120];
+function examenNouveau(){cadre("Préparer un examen blanc",true);if(S.examEnCours){main.innerHTML=blocEnCours()+`<p class="petit">${typo("Rends d'abord la copie en cours, ou reprends-la.")}</p>`;return;}
+  if(!CHOIX.min)CHOIX.min=EV.enfant?45:60;
+  const mats=MAT.filter(m=>m.L().some(c=>c.ex&&c.ex.length||c.jeux));const [d0,d1]=bornes();const trav=lecTravaillees(d0,d1);
+  const carteMode=(k,emo,t,s)=>`<button class="ex-mode${CHOIX.mode===k?" actif":""}" data-mode="${k}" aria-pressed="${CHOIX.mode===k}"><span class="emo" aria-hidden="true">${emo}</span><span><b>${typo(t)}</b><small>${typo(s)}</small></span></button>`;
+  let h=`<div class="carte ev-tete ev-outil">${badgeEx()}<h2>${typo("Sur quoi ?")}</h2>
+${carteMode("lecons","📚","Une ou plusieurs leçons","Tu coches les leçons.")}${carteMode("trav","🗓️","Ce que j'ai travaillé","Ce mois-ci, la semaine, ou une période au choix.")}${carteMode("off","🏛️",EV.enfant?"Un format type":"Un sujet au format officiel",EV.enfant?"Comme les évaluations nationales de 6e, ou un contrôle de fin de période.":"Anticipée de maths, spé maths, physique-chimie, SVT.")}</div>`;
+  if(CHOIX.mode==="lecons"){h+=`<div class="carte"><h3>${typo("Les leçons")} <span class="petit" id="nbl">${CHOIX.lecons.size} choisie${CHOIX.lecons.size>1?"s":""}</span></h3>`+mats.map(M=>{const L=M.L().filter(c=>c.ex&&c.ex.length||c.jeux);const n=L.filter(c=>CHOIX.lecons.has(c.id)).length;
+      return `<details class="ex-mat"${n?" open":""}><summary>${M.emo} ${typo(M.nom)} <span class="petit">${n?n+" ✓":""}</span></summary>${L.map(c=>`<label class="ex-lec"><input type="checkbox" value="${c.id}"${CHOIX.lecons.has(c.id)?" checked":""}><span>${typo(c.titre)}<small>${typo(c.dom||"")}</small></span></label>`).join("")}</details>`;}).join("")+`</div>`;}
+  else if(CHOIX.mode==="trav"){h+=`<div class="carte"><label for="per">${typo("Période")}</label><select id="per">${[["7","Les 7 derniers jours"],["mois","Ce mois-ci"],["moisprec","Le mois dernier"],["perso","Période personnalisée"]].map(([v,l])=>`<option value="${v}"${CHOIX.per===v?" selected":""}>${l}</option>`).join("")}</select>
+${CHOIX.per==="perso"?`<div class="grille2"><div><label for="du">Du</label><input type="date" id="du" value="${CHOIX.du}"></div><div><label for="au">Au</label><input type="date" id="au" value="${CHOIX.au}"></div></div>`:""}
+<p class="petit">${trav.length?typo(`${trav.length} leçon${trav.length>1?"s":""} travaillée${trav.length>1?"s":""} sur cet appareil pendant cette période : `)+trav.slice(0,8).map(c=>typo(c.titre)).join(", ")+(trav.length>8?"…":""):typo("Aucune leçon travaillée sur cet appareil pendant cette période.")}</p></div>`;}
+  else{h+=`<div class="carte">`+Object.entries(FMT).map(([k,f])=>`<button class="ex-fmt${CHOIX.fmt===k?" actif":""}" data-fmt="${k}" aria-pressed="${CHOIX.fmt===k}"><b>${typo(f.nom)}</b><small>${fmtMin(f.min)}${f.sur&&f.sur!==20?" · ramené sur 20":""}</small></button>`).join("")+`${CHOIX.fmt?`<p class="petit ex-src">${typo(FMT[CHOIX.fmt].src)}</p>`:""}</div>`;}
+  if(CHOIX.mode!=="off")h+=`<div class="carte"><label>${typo("Durée")}</label><div class="ex-durees">${DUREES.map(m=>`<button data-min="${m}" aria-pressed="${CHOIX.min===m}" class="${CHOIX.min===m?"actif":""}">${fmtMin(m)}</button>`).join("")}</div></div>`;
+  h+=`<p><button class="gros-btn primaire" id="prep">${typo("Préparer le sujet")}</button></p>`;
+  main.innerHTML=h;
+  main.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{CHOIX.mode=b.dataset.mode;examenNouveau();});
+  main.querySelectorAll("[data-fmt]").forEach(b=>b.onclick=()=>{CHOIX.fmt=b.dataset.fmt;const y=scrollY;examenNouveau();scrollTo(0,y);});
+  main.querySelectorAll("[data-min]").forEach(b=>b.onclick=()=>{CHOIX.min=+b.dataset.min;main.querySelectorAll("[data-min]").forEach(x=>{x.classList.toggle("actif",x===b);x.setAttribute("aria-pressed",x===b);});});
+  main.querySelectorAll(".ex-lec input").forEach(i=>i.onchange=()=>{if(i.checked)CHOIX.lecons.add(i.value);else CHOIX.lecons.delete(i.value);const n=CHOIX.lecons.size;$("#nbl").textContent=n+" choisie"+(n>1?"s":"");});
+  if($("#per"))$("#per").onchange=e=>{CHOIX.per=e.target.value;examenNouveau();};
+  ["du","au"].forEach(k=>{if($("#"+k))$("#"+k).onchange=e=>{CHOIX[k]=e.target.value;examenNouveau();};});
+  $("#prep").onclick=()=>{let E;
+    if(CHOIX.mode==="off"){if(!CHOIX.fmt)return toast("Choisis un format.");E=composerOfficiel(CHOIX.fmt);}
+    else{const L=CHOIX.mode==="lecons"?[...CHOIX.lecons].map(parId).filter(Boolean):trav;if(!L.length)return toast(CHOIX.mode==="lecons"?"Coche au moins une leçon.":"Aucune leçon dans cette période.");
+      const titre=CHOIX.mode==="trav"?({"7":"Les 7 derniers jours","mois":"Ce que j'ai travaillé ce mois-ci","moisprec":"Ce que j'ai travaillé le mois dernier","perso":"Du "+new Date(d0).toLocaleDateString("fr-FR")+" au "+new Date(d1).toLocaleDateString("fr-FR")})[CHOIX.per]:L.length===1?L[0].titre:L.length+" leçons";
+      E=composerLibre(L,CHOIX.min,titre);}
+    if(!E.exos.length)return toast("Pas assez d'exercices pour composer un sujet.");S.examPret=serE(E);sauver();aller("#/examen-pret");};}
+/* ── sujet prêt ── */
+function examenPret(){if(S.examEnCours)return aller("#/examen-passe");if(!S.examPret)return aller("#/examen-nouveau");const E=deserE(S.examPret);cadre("Examen blanc",true);const nq=plat(E).length;
+  const choixDur=E.officiel&&E.minAj<E.min;if(!E.officiel)S.examPret.minChoisie=E.min;
+  main.innerHTML=`<div class="carte ev-tete ev-outil">${badgeEx()}<h2>${typo(esc(E.titre))}</h2>
+<p>${nq} questions · ${E.exos.length} exercice${E.exos.length>1?"s":""} · barème sur ${E.sur}${E.sur!==20?" (ramené sur 20)":""}</p>
+<ol class="ex-plan">${E.exos.map(x=>`<li>${x.part&&E.exos.filter(y=>y.part===x.part).length>1?`<small>${typo(x.part)}</small> `:x.part?`<small>${typo(x.part)}</small> `:""}<b>${typo(x.t)}</b> · ${virg(x.pts)} pt${x.pts>1?"s":""} · ${x.qs.length} question${x.qs.length>1?"s":""}</li>`).join("")}</ol>
+${E.src?`<p class="petit ex-src">${typo(E.src)}</p>`:""}${E.minDemande&&E.minDemande>E.min?`<p class="petit">${typo(`Il n'y a pas assez d'exercices relus pour ${fmtMin(E.minDemande)} sur ce choix : l'épreuve dure ${fmtMin(E.min)}.`)}</p>`:""}
+${choixDur?`<label>${typo("Durée")}</label><div class="ex-durees ex-durees2"><button data-d="${E.min}" class="actif" aria-pressed="true">${typo("Officielle · "+fmtMin(E.min))}</button><button data-d="${E.minAj}" aria-pressed="false">${typo("Ajustée aux questions · "+fmtMin(E.minAj))}</button></div><p class="petit">${typo("Les questions d'ici sont des QCM et des réponses courtes : le jour J, les exercices sont rédigés et plus longs. La durée officielle entraîne l'endurance ; la durée ajustée, le rythme.")}</p>`:`<p>⏱️ ${typo("Durée : "+fmtMin(E.min))}</p>`}
+${E.calc?`<p>🧮 ${typo(E.calc)}</p>`:""}</div>
+<div class="carte"><h3>${typo("Les règles")}</h3><ul class="ex-regles"><li>${typo("Un seul compte à rebours pour toute l'épreuve.")}</li><li>${typo("Aucune aide et aucune correction avant la fin.")}</li><li>${typo("Tu circules librement entre les questions ; un brouillon est là si besoin.")}</li><li>${typo("À zéro, la copie est rendue automatiquement.")}</li><li>${typo(pinOk()?"Pause possible seulement avec le code parent.":"Pas de pause possible : aucun code parent n'a été créé dans Réglages.")}</li></ul>
+<p><button class="gros-btn primaire" id="go">✍️ ${typo("Commencer l'épreuve")}</button></p>
+<div class="grille2"><button class="gros-btn secondaire" id="spdf">📄 Sujet PDF</button><button class="gros-btn secondaire" id="sdoc">📝 Sujet Word</button></div>
+<p style="text-align:center"><button class="lien-btn" id="autre">🔁 ${typo("Tirer un autre sujet")}</button> · <button class="lien-btn" data-go="#/examen-nouveau">${typo("Changer de choix")}</button></p></div>`;
+  let dur=E.min;main.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{dur=+b.dataset.d;main.querySelectorAll("[data-d]").forEach(x=>{x.classList.toggle("actif",x===b);x.setAttribute("aria-pressed",x===b);});});
+  $("#autre").onclick=()=>{const N=E.officiel?composerOfficiel(E.fmt):null;if(N){S.examPret=serE(N);sauver();examenPret();}else aller("#/examen-nouveau");};
+  $("#spdf").onclick=e=>exporterExamen(e.currentTarget,E,"pdf",false);$("#sdoc").onclick=e=>exporterExamen(e.currentTarget,E,"docx",false);
+  $("#go").onclick=()=>{const n=plat(E).length;S.examEnCours={E:S.examPret,min:dur,t0:Date.now(),pauses:0,pause:0,rep:new Array(n).fill(null),tps:new Array(n).fill(0),drap:[],br:{},i:0};delete S.examPret;sauver();aller("#/examen-passe");};
+  if(F.preparerPDF)F.preparerPDF().catch(()=>{});}
+/* ── code parent ── */
+function demanderPin(titre){return new Promise(ok=>{const ov=document.createElement("div");ov.className="ev-crop";ov.innerHTML=`<div class="ev-crop-in ex-pin" role="dialog" aria-modal="true" aria-labelledby="pinT"><h3 id="pinT">${typo(titre)}</h3><input id="pinI" type="password" inputmode="numeric" autocomplete="off" maxlength="8" aria-label="Code parent"><p class="petit" id="pinM" aria-live="polite"></p><div class="grille2"><button class="gros-btn secondaire" id="pinN">Annuler</button><button class="gros-btn primaire" id="pinO">Valider</button></div></div>`;
+  document.body.appendChild(ov);const i=ov.querySelector("#pinI");i.focus();let essais=0;const fin=v=>{ov.remove();ok(v);};
+  const val=()=>{if(hq("pin|"+i.value)===S.reglages.pin)return fin(true);essais++;i.value="";ov.querySelector("#pinM").textContent=essais>=3?"Code incorrect. Seul un parent peut mettre en pause.":"Code incorrect.";if(essais>=3)setTimeout(()=>fin(false),1200);};
+  ov.querySelector("#pinO").onclick=val;ov.querySelector("#pinN").onclick=()=>fin(false);i.onkeydown=e=>{if(e.key==="Enter")val();};});}
+function blocPin(){return `<div class="carte"><h3 style="margin-top:0">🔒 ${typo("Code parent")}</h3><p class="petit">${typo("Il sert à mettre un examen blanc en pause. 4 à 8 chiffres, gardé seulement sur cet appareil.")}${pinOk()?typo(" Un code existe déjà : laisse vide pour le garder."):""}</p><input id="pinR" type="password" inputmode="numeric" autocomplete="new-password" maxlength="8" aria-label="Nouveau code parent" placeholder="${pinOk()?"••••":"Nouveau code"}">${pinOk()?`<p class="petit"><button class="lien-btn" id="pinX" type="button">${typo("Supprimer le code")}</button></p>`:""}</div>`;}
+async function brancherPin(){const x=$("#pinX");if(x)x.onclick=async()=>{if(await demanderPin("Code actuel pour le supprimer")){delete S.reglages.pin;sauver();toast("Code parent supprimé.");reglages();}};}
+async function lirePin(){const i=$("#pinR");if(!i||!i.value)return true;if(!/^\d{4,8}$/.test(i.value)){toast("Le code parent doit compter 4 à 8 chiffres.");return false;}
+  if(pinOk()&&!(await demanderPin("Code actuel, pour le changer")))return false;S.reglages.pin=hq("pin|"+i.value);return true;}
+/* ── l'épreuve ── */
+function examenPasse(){const ec=S.examEnCours;if(!ec)return aller("#/examens");if(examExpire())return finirExamen(true);
+  const E=deserE(ec.E),Q=plat(E),n=Q.length;let tDeb=Date.now();cadre("Examen blanc",true);
+  const compter=()=>{if(!ec.pause){ec.tps[ec.i]+=Date.now()-tDeb;}tDeb=Date.now();};
+  const tic=()=>{const el=$("#exchr");if(!el){clearInterval(window._exa);return;}if(ec.pause)return;const s=Math.ceil(resteEx(ec)/1000);el.textContent="⏱️ "+(s>=3600?Math.floor(s/3600)+":"+String(Math.floor(s%3600/60)).padStart(2,"0"):Math.floor(s/60))+":"+String(s%60).padStart(2,"0");el.classList.toggle("urgent",s<=Math.min(300,ec.min*6));
+    if(s<=0){clearInterval(window._exa);garder();compter();sauver();toast("Temps écoulé : la copie est rendue.");finirExamen(true);}};
+  const garder=()=>{const sx=$("#sx");if(sx)ec.rep[ec.i]=sx.value.trim()||null;const b=$("#exbr");if(b)ec.br[Q[ec.i].x]=b.value;};
+  const aff=()=>{const q=Q[ec.i],x=E.exos[q.x],nx=x.qs.length,ix=ec.i-Q.findIndex(y=>y.x===q.x);
+    main.innerHTML=`<div class="ev-barre ev-outil ex-barre"><span>🎓 Ex. ${q.x+1}/${E.exos.length} · Q ${ec.i+1}/${n}</span><span id="exchr" class="ev-chrono" aria-live="off"></span><button class="ex-pause" id="pause" aria-label="Mettre en pause">⏸</button></div>
+<nav class="ex-nav" aria-label="Questions">${E.exos.map((y,j)=>`<div class="ex-navl"><span>Ex. ${j+1}</span>${Q.map((z,k)=>z.x===j?`<button class="ev-pt${k===ec.i?" ici":""}${ec.rep[k]!==null?" fait":""}${ec.drap.includes(k)?" drap":""}" data-q="${k}" aria-label="Question ${k+1}${ec.rep[k]!==null?", répondue":""}${ec.drap.includes(k)?", à revoir":""}">${k+1}</button>`:"").join("")}</div>`).join("")}</nav>
+<div class="carte"><p class="petit ex-qh"><b>${typo("Exercice "+(q.x+1)+" · "+x.t)}</b> · ${virg(x.pts)} pt${x.pts>1?"s":""}<span>${typo("Question "+(ix+1)+" sur "+nx)} · <span aria-label="difficulté ${q.et} sur 3">${ETOILES[q.et]}</span> <button class="lien-btn" id="ecoute" aria-label="Écouter la question">🔊</button></span></p>
+<div class="question" id="qq">${typo(q.q)}</div>
+${q.type==="choix"?`<div class="choix" id="ch">${q.choix.map(v=>`<button data-v="${esc(v)}" class="${ec.rep[ec.i]!==null&&norm(ec.rep[ec.i])===norm(v)?"choisi":""}" aria-pressed="${ec.rep[ec.i]!==null&&norm(ec.rep[ec.i])===norm(v)}">${typo(esc(v))}</button>`).join("")}</div>`:
+`<div class="saisie"><input id="sx" class="ev-saisie" inputmode="decimal" autocomplete="off" value="${esc(ec.rep[ec.i]||"")}" aria-label="Ta réponse">${q.unite?`<span class="unite">${esc(q.unite)}</span>`:""}</div>`}
+<p class="ex-outils"><button class="lien-btn" id="drap">${ec.drap.includes(ec.i)?"⚑ Marquée pour y revenir":"⚐ Marquer pour y revenir"}</button>${ec.rep[ec.i]!==null?` · <button class="lien-btn" id="eff">Effacer ma réponse</button>`:""}</p></div>
+<details class="carte ex-brouillon"${ec.brOuvert?" open":""}><summary>📝 Brouillon <span class="petit">(${typo("non noté")})</span></summary><textarea id="exbr" rows="4" placeholder="${typo("Tes calculs, tes idées…")}">${esc(ec.br[q.x]||"")}</textarea><canvas id="excv" class="ex-cv" aria-label="Zone de dessin du brouillon"></canvas><p style="margin:4px 0 0"><button class="lien-btn" id="cvx" type="button">${typo("Effacer le dessin")}</button></p></details>
+<div class="grille2"><button class="gros-btn secondaire" id="prec" ${ec.i?"":"disabled"}>← ${typo("Précédente")}</button>${ec.i<n-1?`<button class="gros-btn primaire" id="suiv">${typo("Suivante")} →</button>`:`<button class="gros-btn primaire" id="rendre">📥 ${typo("Rendre ma copie")}</button>`}</div>
+${ec.i<n-1?`<p style="text-align:center"><button class="lien-btn" id="rendre">${typo("Rendre ma copie maintenant")}</button></p>`:""}`;
+    const hb=document.querySelector(".barre");if(hb)main.querySelector(".ex-barre").style.top=hb.offsetHeight+"px";
+    if(ec.pause)montrerPause();tic();clearInterval(window._exa);window._exa=setInterval(tic,1000);
+    const aller2=k=>{garder();compter();ec.i=k;sauver();aff();scrollTo(0,0);};
+    if($("#ch"))$("#ch").onclick=e=>{const b=e.target.closest("button");if(!b)return;ec.rep[ec.i]=b.dataset.v;[...$("#ch").children].forEach(y=>{y.classList.toggle("choisi",y===b);y.setAttribute("aria-pressed",y===b);});sauver();majNav();};
+    if($("#sx")){$("#sx").oninput=()=>{ec.rep[ec.i]=$("#sx").value.trim()||null;majNav();};$("#sx").onchange=sauver;$("#sx").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();($("#suiv")||$("#rendre")).click();}};}
+    $("#ecoute").onclick=()=>{if(q.en)parlerEn(q.en);else parler(texteBrut($("#qq").innerHTML)+(q.type==="choix"?". Réponses : "+q.choix.join(", "):""));};
+    $("#drap").onclick=()=>{const k=ec.drap.indexOf(ec.i);if(k<0)ec.drap.push(ec.i);else ec.drap.splice(k,1);garder();sauver();const y=scrollY;aff();scrollTo(0,y);};
+    if($("#eff"))$("#eff").onclick=()=>{ec.rep[ec.i]=null;sauver();const y=scrollY;aff();scrollTo(0,y);};
+    main.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>aller2(+b.dataset.q));
+    $("#prec").onclick=()=>aller2(ec.i-1);if($("#suiv"))$("#suiv").onclick=()=>aller2(ec.i+1);
+    $("#exbr").oninput=()=>{ec.br[q.x]=$("#exbr").value;};$("#exbr").onchange=sauver;
+    const det=main.querySelector(".ex-brouillon");det.ontoggle=()=>{ec.brOuvert=det.open;if(det.open)dessin();};if(det.open)dessin();
+    main.querySelectorAll("#rendre").forEach(b=>b.onclick=()=>{garder();const vide=ec.rep.filter(v=>v===null).length;if(!confirm(vide?`${vide} question${vide>1?"s":""} sans réponse. Rendre ta copie quand même ?`:"Rendre ta copie ? Tu ne pourras plus la modifier."))return;compter();sauver();finirExamen(false);});
+    $("#pause").onclick=async()=>{if(!pinOk())return toast("Pas de pause : aucun code parent n'a été créé dans Réglages.");garder();compter();if(await demanderPin("Code parent pour mettre en pause")){ec.pause=Date.now();sauver();montrerPause();}};};
+  const majNav=()=>{const b=main.querySelector(`[data-q="${ec.i}"]`);if(b)b.classList.toggle("fait",ec.rep[ec.i]!==null);};
+  const montrerPause=()=>{const ov=document.createElement("div");ov.className="ex-voile";ov.innerHTML=`<div class="carte"><p style="font-size:40px;margin:0">⏸</p><h3>${typo("Épreuve en pause")}</h3><p class="petit">${typo("Le chrono est arrêté et les questions sont masquées. Il reste "+fmtMin(Math.ceil(resteEx(ec)/60e3))+".")}</p><button class="gros-btn primaire" id="repr">${typo("Reprendre")}</button></div>`;
+    main.appendChild(ov);ov.querySelector("#repr").onclick=()=>{ec.pauses+=Date.now()-ec.pause;ec.pause=0;tDeb=Date.now();sauver();ov.remove();tic();};};
+  if(CVX._id!==ec.t0){for(const k in CVX)delete CVX[k];CVX._id=ec.t0;}const dessin=()=>{const cv=$("#excv");if(!cv||cv._ok)return;cv._ok=1;const w=cv.clientWidth||300,h=180,dpr=devicePixelRatio||1;cv.width=w*dpr;cv.height=h*dpr;cv.style.height=h+"px";const x=cv.getContext("2d");x.scale(dpr,dpr);x.lineWidth=2;x.lineCap="round";x.strokeStyle=getComputedStyle(document.body).color||"#1E1B3A";
+    if(CVX[Q[ec.i].x]){const im=new Image();im.onload=()=>x.drawImage(im,0,0,w,h);im.src=CVX[Q[ec.i].x];}
+    let p=null;const pos=e=>{const r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top];};
+    cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);p=pos(e);};cv.onpointermove=e=>{if(!p)return;const q2=pos(e);x.beginPath();x.moveTo(p[0],p[1]);x.lineTo(q2[0],q2[1]);x.stroke();p=q2;};
+    cv.onpointerup=cv.onpointercancel=()=>{if(!p)return;p=null;CVX[Q[ec.i].x]=cv.toDataURL();};
+    $("#cvx").onclick=()=>{x.clearRect(0,0,w,h);delete CVX[Q[ec.i].x];};};
+  window.addEventListener("hashchange",()=>{clearInterval(window._exa);if(S.examEnCours===ec){garder();compter();sauver();}},{once:true});
+  aff();}
+/* ── correction, diagnostic, révisions ── */
+const STATUT=r=>r>=.75?["maitrise","Maîtrisé"]:r>=.45?["fragile","Fragile"]:["nonacquis","Non acquis"];
+function finirExamen(auto){const ec=S.examEnCours;if(!ec)return;clearInterval(window._exa);const E=deserE(ec.E),Q=plat(E);const fin=Math.min(Date.now(),finEx(ec));
+  const dur=Math.max(1,Math.round((fin-ec.t0-ec.pauses-(ec.pause?Date.now()-ec.pause:0))/1000));
+  let k=0;const exos=E.exos.map((x,j)=>{let obt=0,t=0;const qs=x.qs.map(q=>{const a=ec.rep[k],e=!q.perdu&&a!==null&&norm(a)===norm(q.rep)?2:0,s=Math.round(ec.tps[k]/1000);const p=ptsQ(x,q);if(e)obt+=p;t+=s;k++;return Object.assign(serQ(q),{a,e,t:s});});
+    return {part:x.part,t:x.t,pts:x.pts,obt:Math.round(obt*100)/100,brut:obt,ts:t,qs};});
+  const obt=exos.reduce((t,x)=>t+(x.brut??x.obt),0);exos.forEach(x=>delete x.brut);const n20=Math.round(obt/E.sur*200+1e-9)/10;
+  const R={id:E.id,d:Date.now(),fmt:E.fmt,titre:E.titre,court:E.court,min:ec.min,dur,auto:!!auto,sur:E.sur,obt:Math.round(obt*100)/100,n20,src:E.src||"",calc:E.calc||"",exos};
+  S.examens.push(R);S.examens=S.examens.slice(-60);delete S.examEnCours;
+  /* répétition espacée : chaque réponse compte, et ce qui n'est pas acquis revient dès aujourd'hui */
+  const res=[];let kk=0;exos.forEach(x=>x.qs.forEach(q=>{const qq=Q[kk++];if(!qq.perdu)res.push({comp:qq.comp,et:qq.et,ok:q.e===2});}));
+  enregistrer(res,null);
+  const diag=diagExamen(R);diag.comp.filter(c=>c.st[0]!=="maitrise").forEach(c=>{const ets=c.etRates;const et=Math.min(...ets);const e=S.comp[c.id]&&S.comp[c.id][et];if(e)e.prochain=Date.now()-60000;});
+  const bons=res.filter(r=>r.ok).length;const gain=bons*10;S.xp+=gain;marquerJour();S.sessions.push({d:R.d,t:"🎓 Examen blanc · "+R.titre,bons,nb:res.length,dur,g:gain});S.sessions=S.sessions.slice(-500);
+  sauver();majXP();son(n20>=10?"fin":"ko");if(n20>=16)confettis();aller("#/examen/"+R.id);}
+function diagExamen(R){const comp={},parts={};let k=0;R.exos.forEach(x=>{(parts[x.part||x.t]=parts[x.part||x.t]||{nom:x.part||x.t,pts:0,obt:0,ts:0});const P=parts[x.part||x.t];P.pts+=x.pts;P.obt+=x.obt;P.ts+=x.ts;
+    x.qs.forEach(q=>{const qq=deserQ(q);if(qq.perdu)return;const c=comp[qq.comp]=comp[qq.comp]||{id:qq.comp,w:0,ok:0,n:0,etRates:[]};const w=POIDS[qq.et];c.w+=w;c.n++;if(q.e===2)c.ok+=w;else c.etRates.push(qq.et);});});
+  const L=Object.values(comp).map(c=>Object.assign(c,{r:c.ok/c.w,st:STATUT(c.ok/c.w),etRates:c.etRates.length?c.etRates:[1]})).sort((a,b)=>a.r-b.r);
+  return {comp:L,parts:Object.values(parts)};}
+function rythme(R){const out=[];const tot=R.min*60;const util=R.dur/tot;
+  out.push(`Tu as utilisé ${fmtDur(R.dur)} sur ${fmtMin(R.min)} (${Math.round(util*100)} %).`);
+  const vides=R.exos.reduce((t,x)=>t+x.qs.filter(q=>q.a===null).length,0);
+  if(R.auto&&vides)out.push(`Le temps s'est arrêté avec ${vides} question${vides>1?"s":""} sans réponse : commence par ce que tu sais faire, et ne passe pas plus de ${R.min>=120?"5":"2"} minutes sur une seule question.`);
+  else if(vides)out.push(`${vides} question${vides>1?"s":""} sans réponse : quand tu hésites, élimine les réponses impossibles et tente quand même.`);
+  if(!R.auto&&util<.5&&R.n20<14)out.push("Tu as rendu tôt alors que des points étaient encore à prendre : garde du temps pour te relire.");
+  R.exos.forEach((x,j)=>{const cons=tot*x.pts/R.sur,r=x.ts/cons,ok=x.obt/x.pts;
+    if(r>1.4)out.push(`Exercice ${j+1} (${x.t}) : ${fmtDur(x.ts)} pour environ ${fmtDur(Math.round(cons))} prévues selon son barème. C'est là que le temps a filé.`);
+    else if(r<.45&&ok<.6)out.push(`Exercice ${j+1} (${x.t}) : traité vite (${fmtDur(x.ts)}) avec des erreurs. Prends le temps de lire chaque question jusqu'au bout.`);});
+  const prev=S.examens.filter(y=>y.fmt===R.fmt&&y.d<R.d&&(R.fmt!=="libre"||y.titre===R.titre)).slice(-1)[0];
+  return {lignes:out,prev};}
+function examenResultat(id){const R=S.examens.find(x=>x.id===id);if(!R)return aller("#/examens");cadre("Examen blanc · résultat",true);const D=diagExamen(R),Y=rythme(R);
+  const tous=S.examens.filter(y=>y.d<R.d);const moy=tous.length?Math.round(tous.reduce((t,y)=>t+y.n20,0)/tous.length*10)/10:null;
+  const chip=st=>`<span class="ex-st ex-${st[0]}">${st[1]}</span>`;
+  const reco=D.comp.filter(c=>c.st[0]!=="maitrise").map(c=>({c:parId(c.id),d:c})).filter(x=>x.c);
+  let k=0;
+  main.innerHTML=`<div class="carte ev-tete ev-outil" style="text-align:center">${badgeEx()}<p class="petit" style="margin:6px 0 0">${typo(esc(R.titre))}</p><p class="score">${virg(R.n20)} / 20</p>
+${R.sur!==20?`<p class="petit">${virg(R.obt)} / ${R.sur} ${typo("sur les deux exercices, ramené sur 20")}</p>`:""}<p class="petit">${new Date(R.d).toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"})} · ${fmtDur(R.dur)} sur ${fmtMin(R.min)}${R.auto?typo(" · copie rendue à la fin du temps"):""}</p>
+${Y.prev?`<p>${R.n20>Y.prev.n20?"📈":R.n20<Y.prev.n20?"📉":"➡️"} ${typo(`Dernier examen de ce type : ${virg(Y.prev.n20)}/20 (${R.n20-Y.prev.n20>=0?"+":""}${virg(Math.round((R.n20-Y.prev.n20)*10)/10)})`)}</p>`:""}${moy!==null?`<p class="petit">${typo(`Moyenne de tes ${tous.length} examen${tous.length>1?"s":""} blanc${tous.length>1?"s":""} précédent${tous.length>1?"s":""} : ${virg(moy)}/20`)}</p>`:""}</div>
+<div class="carte"><h3>${typo("Par exercice")}</h3><table class="ex-tab"><thead><tr><th>${typo("Exercice")}</th><th>Points</th><th>Temps</th></tr></thead><tbody>${R.exos.map((x,j)=>`<tr><td>${j+1}. ${typo(x.t)}</td><td>${virg(x.obt)} / ${virg(x.pts)}</td><td>${fmtDur(x.ts)}</td></tr>`).join("")}</tbody></table>
+${D.parts.length>1&&D.parts.length<R.exos.length?`<h3>${typo("Par partie")}</h3><table class="ex-tab"><tbody>${D.parts.map(p=>`<tr><td>${typo(p.nom)}</td><td>${virg(Math.round(p.obt*100)/100)} / ${virg(p.pts)}</td><td>${fmtDur(p.ts)}</td></tr>`).join("")}</tbody></table>`:""}</div>
+<div class="carte"><h3>${typo("Par compétence")}</h3><p class="petit">${typo("Maîtrisé : au moins 75 % des points de la compétence ; fragile : de 45 à 75 % ; non acquis : moins de 45 %. Avec une ou deux questions, c'est seulement un indice.")}</p>
+${D.comp.map(c=>{const L=parId(c.id);return `<div class="ex-comp">${chip(c.st)}<span>${typo(L?L.titre:c.id)}<small>${Math.round(c.r*100)} % · ${c.n} question${c.n>1?"s":""}</small></span></div>`;}).join("")}</div>
+<div class="carte"><h3>${typo("Ton rythme")}</h3>${Y.lignes.map(l=>`<p>${typo(l)}</p>`).join("")}</div>
+${reco.length?`<div class="carte"><h3>${typo("À revoir")}</h3><p class="petit">${typo("Ces leçons sont ajoutées à tes révisions : elles apparaissent dès aujourd'hui dans « À revoir », puis reviennent aux bons intervalles.")}</p>${reco.map(x=>`<div class="ex-reco">${chip(x.d.st)}<b>${typo(x.c.titre)}</b><span class="ex-reco-b"><button class="ev-mini" data-go="#/c/${x.c.id}">${typo("Leçon")}</button>${ficheDe(x.c.id)?`<button class="ev-mini" data-go="#/fiche/${x.c.id}">${typo("Fiche")}</button>`:""}</span></div>`).join("")}</div>`:`<div class="carte"><p>${typo("Toutes les compétences de ce sujet sont maîtrisées. Pense à un sujet plus large la prochaine fois.")}</p></div>`}
+<div class="carte"><h3>${typo("Corrigé détaillé")}</h3>${R.exos.map((x,j)=>`<details class="ex-corrx"><summary><b>${typo("Exercice "+(j+1)+" · "+x.t)}</b> · ${virg(x.obt)} / ${virg(x.pts)}</summary>${x.qs.map(q=>{const qq=deserQ(q);k++;const ok=q.e===2;return `<div class="ev-corr ${ok?"bon":"faux"} ex-cq"><p class="petit"><b>Question ${k}</b> · ${ETOILES[qq.et]} · ${fmtDur(q.t)}</p><div class="question">${typo(qq.q)}</div>
+<p>${ok?"✅":"❌"} Ta réponse : <b>${q.a===null?"aucune":typo(esc(q.a))}</b>${ok?"":`<br>Bonne réponse : <b>${typo(esc(affRep(qq)))}${qq.unite?"\u00A0"+esc(qq.unite):""}</b>`}</p>${qq.expl?`<p class="ev-expl">${typo(qq.expl)}</p>`:""}</div>`;}).join("")}</details>`).join("")}</div>
+<div class="carte"><h3>${typo("Exporter")}</h3><div class="grille2"><button class="gros-btn secondaire" id="spdf">📄 Sujet PDF</button><button class="gros-btn secondaire" id="sdoc">📝 Sujet Word</button></div><div class="grille2"><button class="gros-btn secondaire" id="cpdf">✅ Corrigé PDF</button><button class="gros-btn secondaire" id="cdoc">✅ Corrigé Word</button></div></div>
+<div class="grille2"><button class="gros-btn primaire" data-go="#/examen-nouveau">🎓 ${typo("Nouvel examen")}</button><button class="gros-btn secondaire" data-go="#/examens">📈 ${typo("Historique")}</button></div>`;
+  const E=deserE({titre:R.titre,court:R.court,min:R.min,sur:R.sur,src:R.src,calc:R.calc,exos:R.exos.map(x=>({part:x.part,t:x.t,pts:x.pts,qs:x.qs}))});
+  [["spdf","pdf",false],["sdoc","docx",false],["cpdf","pdf",true],["cdoc","docx",true]].forEach(([i,f,c])=>{$("#"+i).onclick=e=>exporterExamen(e.currentTarget,E,f,c);});
+  if(F.preparerPDF)F.preparerPDF().catch(()=>{});}
+/* ── export : on réutilise la mise en page des évaluations de l'outil, avec un titre par exercice ── */
+function exporterExamen(btn,E,fmt,corrige){const qs=[];E.exos.forEach((x,j)=>x.qs.forEach((q,i)=>qs.push(Object.assign({},q,{pts:null,entete:i?null:`Exercice ${j+1} · ${x.t.replace(/<[^>]+>/g,"")} (${virg(x.pts)} point${x.pts>1?"s":""})`,partie:i||!x.part||(j&&E.exos[j-1].part===x.part)?null:x.part}))));
+  const E2={type:"outil",titre:E.titre,qs,bandeau:" · examen blanc",titreExport:"Examen blanc · "+E.titre.replace(/<[^>]+>/g,"")+(corrige?" · corrigé":""),infoExport:`${qs.length} questions · ${E.exos.length} exercices · barème sur ${E.sur}${E.sur!==20?" (ramené sur 20)":""} · durée ${fmtMin(E.min)}${E.calc?" · "+E.calc:""}`};
+  return exporterEval(btn,E2,fmt,corrige);}
+/* points d'examen dans les graphiques par compétence */
+function pointsExamens(cid){const out=[];S.examens.forEach(R=>{let pts=0,sur=0,dur=0;R.exos.forEach(x=>{const W=x.qs.reduce((t,q)=>{const qq=deserQ(q);return t+POIDS[qq.et];},0);x.qs.forEach(q=>{const qq=deserQ(q);if(qq.comp===cid&&!qq.perdu){const p=x.pts*POIDS[qq.et]/W;sur+=p;if(q.e===2)pts+=p;dur+=q.t;}});});if(sur)out.push({d:R.d,note:Math.round(pts/sur*200)/10,dur,type:"outil"});});return out;}
+/* accès en lecture pour les tests automatiques */
+window.CIRE_EXAMEN={FMT,composerOfficiel,composerLibre,plat,ptsQ,deserE,serE,diagExamen};
+
+const VERSION="4.2.0";
 function bandeauMaj(){if($("#bandeauMaj"))return;const d=document.createElement("div");d.id="bandeauMaj";d.className="bandeau-maj";d.setAttribute("role","status");
   d.innerHTML=`<span>${typo("✨ Une nouvelle version est prête. Tes progrès sont gardés.")}</span><button id="bmOk">Mettre à jour</button><button id="bmNon" aria-label="Plus tard">✕</button>`;
   document.body.appendChild(d);document.body.classList.add("avec-bandeau");$("#bmOk").onclick=()=>{$("#bmOk").textContent="…";window.MAJ.appliquer();};$("#bmNon").onclick=()=>{d.remove();document.body.classList.remove("avec-bandeau");};}
