@@ -63,10 +63,10 @@ $("#retour").onclick=()=>{stopLecture();if(history.length>1)history.back();else 
 $("#btnReglages").onclick=()=>aller("#/reglages");
 function cadre(titre,retour){$("#titreBarre").textContent=titre;$("#retour").hidden=!retour;document.title=(titre==="Lettres"?"Lettres à une lycéenne":titre+" · Lettres");majXP();window.scrollTo(0,0);}
 
-function rendre(){stopLecture();clearInterval(window._chr);main.onclick=null;document.onkeydown=null;const h=location.hash||"#/";const p=h.slice(2).split("/");
+function rendre(){stopLecture();clearInterval(window._chr);clearInterval(window._cpt);main.onclick=null;document.onkeydown=null;const h=location.hash||"#/";const p=h.slice(2).split("/");
   if(!S.profil.cree&&p[0]!=="reglages")return accueilPremier();
   if(examExpire())return finirExamen(true);
-  switch(p[0]){case "":return accueil();case "m":return matiere(p[1]);case "c":return competence(p[1]);case "j":return jeu(p[1],p[2]);case "defi":return defi();case "photo":return photo();case "cherche":return cherche();case "parent":return parent();case "explique":return explique(p[1]);case "missions":return missions();case "mission":return mission(p[1]);case "sync":return sync();case "reglages":return reglages();case "fiche":return fiche(p[1]);case "fiches":return fichesMat(p[1]);case "carte":return carteLecon(p[1]);case "evals":return evals(p[1],p[2]);case "eval":return evalAccueil(decodeURIComponent(p[1]||""));case "scan":return scan();case "examens":return examens();case "examen-nouveau":return examenNouveau();case "examen-pret":return examenPret();case "examen-passe":return examenPasse();case "examen":return examenResultat(p[1]);case "scanedit":return scanEdit(decodeURIComponent(p[1]||""));case "cartes":return carteMatiere(p[1]);default:return accueil();}}
+  switch(p[0]){case "":return accueil();case "m":return matiere(p[1]);case "c":return competence(p[1]);case "j":return jeu(p[1],p[2]);case "defi":return defi();case "photo":return photo();case "cherche":return cherche();case "parent":return parent();case "explique":return explique(p[1]);case "missions":return missions();case "mission":return mission(p[1]);case "sync":return sync();case "reglages":return reglages();case "fiche":return fiche(p[1]);case "fiches":return fichesMat(p[1]);case "carte":return carteLecon(p[1]);case "evals":return evals(p[1],p[2]);case "eval":return evalAccueil(decodeURIComponent(p[1]||""));case "scan":return scan();case "examens":return examens();case "examen-nouveau":return examenNouveau();case "examen-pret":return examenPret();case "examen-passe":return examenPasse();case "examen":return examenResultat(p[1]);case "scanedit":return scanEdit(decodeURIComponent(p[1]||""));case "cartes":return carteMatiere(p[1]);case "copies":return copies();case "copie":return sujetCopie([p[1]],null);case "epreuve-r":return epreuveR(p[1]);case "copie-ecrire":return copieEcrire();case "copie-corr":return copieCorr(p[1]);default:return accueil();}}
 
 /* ───────── premier lancement ───────── */
 function accueilPremier(){cadre("Bienvenue",false);const av=["🦉","🦊","🐬","🐙","🌙","🪐","🔭","🧪","🌿","🎧"];
@@ -86,7 +86,7 @@ ${rv.length?`<div class="carte revoir"><h3>⏰ À revoir aujourd'hui</h3><p clas
 ${MAT.filter(m=>m.L().length&&!m.option).map(m=>`<button class="matiere m-${m.k}" data-go="#/m/${m.k}"><span class="emo" aria-hidden="true">${m.emo}</span><span><b>${m.nom}</b><small>${m.L().length} compétences</small></span></button>`).join("")}
 </div>
 ${MAT.filter(m=>m.option&&m.L().length).map(m=>`<p style="margin-top:12px"><button class="gros-btn mission-btn" data-go="#/m/${m.k}">${m.emo} ${m.nom} <small style="display:block;font-weight:400">Parcours facultatif</small></button></p>`).join("")}${(C.missions||[]).length?`<p style="margin-top:12px"><button class="gros-btn mission-btn" data-go="#/missions">🧭 Missions</button></p>`:""}
-${S.examEnCours?blocEnCours():""}<p style="margin-top:12px"><button class="gros-btn ex-accueil" data-go="#/examens">🎓 Examen blanc</button></p>
+${S.examEnCours?blocEnCours():""}<p style="margin-top:12px"><button class="gros-btn ex-accueil" data-go="#/examens">🎓 Examen blanc</button></p>${S.copieEnCours?blocCopieEnCours():""}<p style="margin-top:12px"><button class="gros-btn ex-accueil" data-go="#/copies">📝 Copies rédigées, format bac</button></p>
 <div class="grille2" style="margin-top:12px">
 <button class="gros-btn secondaire" data-go="#/defi">🎲 Défi mélangé</button>
 <button class="gros-btn secondaire ev-accueil" data-go="#/evals/outil">📝 Évaluations</button>
@@ -115,7 +115,7 @@ ${ficheDe(c.id)?`<div class="grille2"><button class="gros-btn secondaire bouton-
 <div class="jouer">${[1,2,3].map(n=>jouable(n)?`<button class="gros-btn ${fr?"fr-btn":"primaire"}" data-go="#/j/${c.id}/${n}">${["I","II","III"][n-1]} · ${c.etages[n-1].t}</button>`:"").join("")}<button class="gros-btn secondaire" data-go="#/j/${c.id}/0">🔀 Tout mélanger</button>${c.chrono?`<button class="gros-btn primaire" data-go="#/j/${c.id}/x">⏱️ QCM chronométré (${c.chrono} s par question)</button>`:""}</div>
 ${blocEvalsLecon(c)}
 ${c.oral&&c.oral.length?`<h3>🎤 Je répète</h3><p class="petit">J'écoute, je répète, je m'écoute. Rien n'est envoyé : tout reste sur l'appareil.</p><div class="oral">${c.oral.map((o,i)=>`<div class="ligne-oral"><button class="mini" data-en="${i}" aria-label="Écouter">🔊</button><span><b lang="en">${esc(o[0])}</b><small>${esc(o[1])}</small></span><button class="mini" data-rec="${i}" aria-label="M'enregistrer">🎙️</button></div>`).join("")}</div>`:""}
-<p style="margin-top:16px"><button class="gros-btn secondaire" data-go="#/explique/${c.id}">🗣️ Je l'explique à voix haute</button></p></div>`);
+${RED().filter(r=>(r.comp||[]).includes(c.id)).map(r=>`<p style="margin-top:12px"><button class="gros-btn secondaire" data-go="#/copie/${r.id}">📝 ${typo("Sujet rédigé type bac : "+esc(r.titre))}</button></p>`).join("")}<p style="margin-top:16px"><button class="gros-btn secondaire" data-go="#/explique/${c.id}">🗣️ Je l'explique à voix haute</button></p></div>`);
   if(c.oral)main.querySelectorAll("[data-en]").forEach(b=>b.onclick=e=>{e.stopPropagation();parlerEn(c.oral[+b.dataset.en][0]);});
   if(c.oral)main.querySelectorAll("[data-rec]").forEach(b=>b.onclick=e=>{e.stopPropagation();repeter(c.oral[+b.dataset.rec][0],b);});
   const blocs=()=>{const l=[main.querySelector(".accroche")];main.querySelectorAll("details[open] .contenu").forEach(d=>d.querySelectorAll(":scope > p, :scope > ul > li, :scope > ol > li, :scope > .ex").forEach(x=>l.push(x)));l.push(main.querySelector(".retiens"));return l;};
@@ -504,7 +504,7 @@ function graphe(points,o){o=o||{};if(!points.length)return `<p class="vide-msg">
   s+=`</svg><p class="ev-legende"><span style="color:#2563EB">● note sur 20</span> · <span style="color:#B45309">▮ durée</span>${o.mix?` · <span style="color:#B45309">●</span> point orange : évaluation de classe`:""}</p>`;return s;}
 const pointsDe=(id,type)=>essais(id).map(a=>({d:a.d,note:note20(a),dur:a.dur,type}));
 /* par compétence : chaque essai d'une évaluation qui touche la compétence (questions de cette compétence seulement) */
-function pointsComp(cid){const out=[];for(const id in S.evals){const t=id.startsWith("o:")?"outil":"classe";for(const a of S.evals[id]){let pts=0,sur=0,dur=0;(a.q||[]).forEach(x=>{if(x.c===cid){pts+=x.p;sur+=x.s;dur+=x.t;}});if(sur)out.push({d:a.d,note:Math.round(pts/sur*200)/10,dur,type:t});}}return out.concat(pointsExamens(cid)).sort((a,b)=>a.d-b.d);}
+function pointsComp(cid){const out=[];for(const id in S.evals){const t=id.startsWith("o:")?"outil":"classe";for(const a of S.evals[id]){let pts=0,sur=0,dur=0;(a.q||[]).forEach(x=>{if(x.c===cid){pts+=x.p;sur+=x.s;dur+=x.t;}});if(sur)out.push({d:a.d,note:Math.round(pts/sur*200)/10,dur,type:t});}}return out.concat(pointsExamens(cid),pointsCopies(cid)).sort((a,b)=>a.d-b.d);}
 
 /* ── listes ── */
 function evals(onglet,filtre){onglet=onglet||"outil";cadre("Évaluations",true);const mats=MAT.filter(m=>m.L().length);
@@ -544,7 +544,7 @@ function passer(E,minutes){const n=E.qs.length,rep=new Array(n).fill(null),tps=n
   const compter=()=>{tps[i]+=Date.now()-tDeb;tDeb=Date.now();};
   const tic=()=>{const el=$("#evchr");if(!el)return clearInterval(window._chr);const s=fin?Math.max(0,Math.round((fin-Date.now())/1000)):Math.round((Date.now()-t0)/1000);el.textContent=(fin?"⏱️ reste ":"⏱️ ")+Math.floor(s/60)+":"+String(s%60).padStart(2,"0");el.classList.toggle("urgent",!!fin&&s<=60);if(fin&&s<=0){clearInterval(window._chr);toast("Temps écoulé : la copie est rendue.");rendre1();}};
   const aff=()=>{const q=E.qs[i];cadre((E.type==="outil"?"Contrôle":"Évaluation")+" · "+E.titre,true);
-    main.innerHTML=`<div class="ev-barre ev-${E.type}"><span>${EV[E.type].emo} ${i+1} / ${n}</span><span id="evchr" class="ev-chrono" aria-live="off"></span><span>${q.pts} pt${q.pts>1?"s":""}</span></div>
+    main.innerHTML=`<div class="ev-barre ev-${E.type}"><span>${EV[E.type].emo} ${i+1} / ${n}</span><span id="evchr" class="ev-chrono" aria-live="off"></span><span>${q.pts} pt${q.pts>=2?"s":""}</span></div>
 <div class="ev-points">${E.qs.map((x,k)=>`<button class="ev-pt${k===i?" ici":""}${rep[k]!==null?" fait":""}" data-q="${k}" aria-label="Question ${k+1}${rep[k]!==null?", répondue":""}">${k+1}</button>`).join("")}</div>
 <div class="carte"><div class="question">${E.type==="outil"?typo(q.q):esc(q.t).replace(/\n/g,"<br>")}</div>${q.fig?`<img class="ev-fig" src="${q.fig}" alt="Figure de la question ${i+1}">`:""}
 ${E.type==="classe"?`<p class="petit">${typo("Réponds sur ta feuille. Passe à la suite quand tu as fini.")}</p><textarea id="brouillon" rows="3" placeholder="Brouillon (facultatif, reste sur l'appareil)">${esc(rep[i]||"")}</textarea>`:
@@ -574,7 +574,7 @@ function corriger(E,rep,tps,dur,chrono){const et=E.qs.map((q,k)=>rep[k]!==null&&
 <div class="grille2"><button class="gros-btn primaire" data-go="#/eval/${E.id}">📈 Mes essais</button><button class="gros-btn secondaire" data-go="#/c/${E.comp[0]}">📖 La leçon</button></div>`;}
 function autoEval(E,rep,tps,dur,chrono){const et=new Array(E.qs.length).fill(null);
   const aff=()=>{main.innerHTML=`<div class="carte ev-tete ev-classe">${badgeEv("classe")}<h2>${typo("Je corrige ma copie")}</h2><p class="petit">${fmtDur(dur)}${chrono?" · mode chronométré":""}. ${typo("Pour chaque question, compare avec la correction et choisis : juste, partiel (la moitié des points) ou faux.")}</p></div>
-${E.qs.map((q,k)=>`<div class="carte ev-corr"><p class="petit"><b>Question ${k+1}</b> · ${q.pts} pt${q.pts>1?"s":""} · ${fmtDur(Math.round(tps[k]/1000))}</p><div class="question">${esc(q.t).replace(/\n/g,"<br>")}</div>${q.fig?`<img class="ev-fig" src="${q.fig}" alt="">`:""}
+${E.qs.map((q,k)=>`<div class="carte ev-corr"><p class="petit"><b>Question ${k+1}</b> · ${q.pts} pt${q.pts>=2?"s":""} · ${fmtDur(Math.round(tps[k]/1000))}</p><div class="question">${esc(q.t).replace(/\n/g,"<br>")}</div>${q.fig?`<img class="ev-fig" src="${q.fig}" alt="">`:""}
 ${rep[k]?`<p class="petit">Ton brouillon : ${esc(rep[k])}</p>`:""}${q.corr?`<div class="ev-expl"><b>Correction :</b> ${esc(q.corr).replace(/\n/g,"<br>")}</div>`:`<p class="petit">${typo("Pas de correction enregistrée : tu peux l'ajouter avec « Modifier, correction ».")}</p>`}
 <div class="ev-juge" role="group" aria-label="Question ${k+1}">${[[2,"✅ Juste"],[1,"◐ Partiel"],[0,"❌ Faux"]].map(([v,l])=>`<button data-k="${k}" data-v="${v}" class="${et[k]===v?"choisi":""}" aria-pressed="${et[k]===v}">${l}</button>`).join("")}</div></div>`).join("")}
 <p><button class="gros-btn primaire" id="valider">Enregistrer ma note</button></p>`;
@@ -632,6 +632,8 @@ function evalDOCX(E,L,titre,info,corrige){const X=s=>String(s).replace(/[&<>"]/g
     if(corrige){if(x.rep)b+=P(R(T("Réponse : "),{b:true,c:"15803D"})+R(x.rep));if(x.expl)b+=P(R(T("Explication : "),{b:true})+R(x.expl));}
     else if(!x.choix)b+=[0,1,2].map(()=>P(R(T(" ")),'<w:pBdr><w:bottom w:val="dotted" w:sz="4" w:space="1" w:color="C9CCD6"/></w:pBdr>')).join("");
     else b+=P(R(T("Ma réponse : ……"),{c:"5B6272"}));b+=P("");});
+  return docxDe(b,imgs);}
+function docxDe(b,imgs){const X=s=>String(s).replace(/[&<>"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));
   const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>${b}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="850" w:right="850" w:bottom="850" w:left="850" w:header="400" w:footer="400" w:gutter="0"/></w:sectPr></w:body></w:document>`;
   const p=X(F.config.policeWord||"Arial");
   return new Blob(F.zip([["[Content_Types].xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`],
@@ -829,7 +831,7 @@ function examExpire(){const ec=S.examEnCours;return !!(ec&&!ec.pause&&resteEx(ec
 /* ── historique ── */
 function examens(){cadre("Examens blancs",true);const L=S.examens.slice().reverse();const ec=S.examEnCours;
   main.innerHTML=`${ec?blocEnCours():""}<div class="carte ev-tete ev-outil ex-tete">${badgeEx()}<h2>${typo("Examen blanc")}</h2><p>${typo(EV.enfant?"Un vrai contrôle, comme à l'école : un seul chrono, pas d'aide pendant l'épreuve, et à la fin ta note sur 20, le corrigé et ce qu'il faut revoir.":"Les conditions du jour J : un seul compte à rebours, aucune aide ni correction pendant l'épreuve, copie rendue automatiquement à la fin du temps. Ensuite : note sur 20, corrigé détaillé, diagnostic par compétence et révisions programmées.")}</p>
-<p><button class="gros-btn primaire" data-go="#/examen-nouveau">🎓 ${typo("Préparer un examen blanc")}</button></p>${pinOk()?"":`<p class="petit">${typo("🔒 Pour pouvoir mettre l'épreuve en pause, un parent crée d'abord un code dans Réglages.")}</p>`}</div>
+<p><button class="gros-btn primaire" data-go="#/examen-nouveau">🎓 ${typo("Préparer un examen blanc")}</button></p><p><button class="gros-btn secondaire" data-go="#/copies">📝 ${typo("Épreuve rédigée, corrigée par critères")}</button></p>${pinOk()?"":`<p class="petit">${typo("🔒 Pour pouvoir mettre l'épreuve en pause, un parent crée d'abord un code dans Réglages.")}</p>`}</div>
 <div class="carte"><h3>📈 ${typo("Mes examens blancs")}</h3>${graphe(S.examens.map(R=>({d:R.d,note:R.n20,dur:R.dur,type:"outil"})),{label:"Évolution des notes d'examen blanc"})}
 ${L.length?L.map(R=>`<button class="ev-ligne ev-outil" data-go="#/examen/${R.id}"><span class="emo" aria-hidden="true">🎓</span><span class="txt"><b>${typo(esc(R.titre))}</b><small>${new Date(R.d).toLocaleDateString("fr-FR")} · ${fmtDur(R.dur)} sur ${fmtMin(R.min)}${R.auto?" · rendue à la fin du temps":""}</small></span><b class="ex-note">${virg(R.n20)}/20</b></button>`).join(""):""}</div>
 <p><button class="lien-btn" data-go="#/evals/outil">← Évaluations</button></p>`;}
@@ -1000,10 +1002,214 @@ function exporterExamen(btn,E,fmt,corrige){const qs=[];E.exos.forEach((x,j)=>x.q
   return exporterEval(btn,E2,fmt,corrige);}
 /* points d'examen dans les graphiques par compétence */
 function pointsExamens(cid){const out=[];S.examens.forEach(R=>{let pts=0,sur=0,dur=0;R.exos.forEach(x=>{const W=x.qs.reduce((t,q)=>{const qq=deserQ(q);return t+POIDS[qq.et];},0);x.qs.forEach(q=>{const qq=deserQ(q);if(qq.comp===cid&&!qq.perdu){const p=x.pts*POIDS[qq.et]/W;sur+=p;if(q.e===2)pts+=p;dur+=q.t;}});});if(sur)out.push({d:R.d,note:Math.round(pts/sur*200)/10,dur,type:"outil"});});return out;}
+/* ───────── 📝 copies rédigées (format bac) ─────────
+   Exercices à réponse rédigée : la copie s'écrit au clavier (avec un clavier de symboles) ou sur papier (photos gardées sur l'appareil).
+   Correction par critères observables, corrigé modèle à côté ; note calculée à partir des critères cochés.
+   Option : une consigne prête à coller dans une IA, dont la réponse (format imposé) pré-coche les critères. Rien n'est envoyé par l'appli. */
+S.copies=S.copies||[];
+const RED=()=>C.redige||[];
+/* vecteurs « AB→ » : flèche au-dessus à l'affichage (le texte brut garde « AB→ ») */
+const tv=h=>typo(h).replace(/(<i>[a-z]<\/i>|\b[A-ZΩ]{1,2}|Ω[A-Z]?|\b[a-z](?=→))→/g,(m,x)=>`<span class="vec">${x}</span>`);
+const redDe=id=>RED().find(r=>r.id===id);
+const MATR={maths:"Mathématiques",pc:"Physique-chimie",svt:"SVT"};
+const sommeQ=r=>r.questions.reduce((t,q)=>t+q.pts,0);
+/* photos : IndexedDB (trop lourdes pour le stockage local) */
+const PH={db:null,
+  ouvrir(){return this.db||(this.db=new Promise((ok,ko)=>{const r=indexedDB.open("lettres-copies",1);r.onupgradeneeded=()=>r.result.createObjectStore("photos");r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error);}));},
+  async op(m,...a){const db=await this.ouvrir();return new Promise((ok,ko)=>{const t=db.transaction("photos",m==="get"?"readonly":"readwrite");const q=t.objectStore("photos")[m](...a);q.onsuccess=()=>ok(q.result);q.onerror=()=>ko(q.error);});},
+  mettre(k,v){return this.op("put",v,k);},lire(k){return this.op("get",k);},ote(k){return this.op("delete",k);}};
+async function photoCopie(f){const im=await chargerImg(URL.createObjectURL(f));const m=1700,k=Math.min(1,m/Math.max(im.width,im.height));const cv=document.createElement("canvas");cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);return cv.toDataURL("image/jpeg",.72);}
+/* formats d'épreuve rédigée */
+const FMTR={
+  "r-ant":{nom:"Épreuve anticipée de maths · partie 2 rédigée",court:"Anticipée · partie 2",min:85,tir:[{mat:"maths",niv:"Première",n:3,themesDiff:1}],
+    src:"Note de service du 11 septembre 2026 (BO spécial n° 4 du 17 septembre 2026) : l'épreuve dure 2 heures sans calculatrice ; la partie 2 (deux ou trois exercices indépendants) compte pour 14 points. Ici, seule la partie 2 est simulée, en 1 h 25 conseillée (la partie 1 se travaille dans l'examen blanc « Anticipée de maths ») ; la note est ramenée sur 20."},
+  "r-spe":{nom:"Spécialité mathématiques · Terminale, épreuve rédigée",court:"Spé maths Tle · rédigée",min:240,tir:[{mat:"maths",niv:"Terminale",n:4,themesDiff:1}],
+    src:"Note de service du 11 septembre 2026 (BO spécial n° 4 du 17 septembre 2026) : 4 heures, exercices indépendants, sur 20. Le nombre de points par exercice est celui de nos sujets ; la note est ramenée sur 20."},
+  "r-pc":{nom:"Physique-chimie · Terminale, partie écrite rédigée",court:"PC Tle · rédigée",min:210,tir:[{mat:"pc",niv:"Terminale",n:3,themesDiff:1}],
+    src:"Note de service du 11 septembre 2026 (BO spécial n° 4 du 17 septembre 2026) : partie écrite de 3 h 30, trois exercices indépendants, sur 20 (80 % de la note). La partie pratique (ECE) n'est pas simulée ; la note est ramenée sur 20."},
+  "r-svt":{nom:"SVT · Terminale, partie écrite rédigée",court:"SVT Tle · rédigée",min:210,tir:[{mat:"svt",niv:"Terminale",n:1,ex:1},{mat:"svt",niv:"Terminale",n:1,ex:2}],
+    src:"Note de service du 11 septembre 2026 (BO spécial n° 4 du 17 septembre 2026) : partie écrite de 3 h 30, exercice 1 sur 6 points, exercice 2 sur 7 points, plus 2 points de maîtrise de la langue ; l'ECE compte pour 5 points. Ici, les 13 points des deux exercices sont ramenés sur 20 ; la langue et l'ECE ne sont pas simulées."},
+  "r-pc1":{nom:"Physique-chimie · Première, devoir rédigé",court:"PC 1re · rédigé",min:90,tir:[{mat:"pc",niv:"Première",n:2,themesDiff:0}],
+    src:"Format maison, pas un format officiel : deux exercices rédigés de Première, comme un devoir surveillé de 1 h 30."},
+  "r-svt1":{nom:"SVT · Première, devoir rédigé",court:"SVT 1re · rédigé",min:120,tir:[{mat:"svt",niv:"Première",n:1,ex:1},{mat:"svt",niv:"Première",n:1,ex:2}],
+    src:"Format maison inspiré de l'épreuve de Terminale : un exercice de mobilisation des connaissances et un exercice à partir de documents, en 2 heures."}};
+const estEx=(r,n)=>new RegExp("^Exercice "+n).test(r.type||"");
+function composerRedige(fk){const F2=FMTR[fk];const pris=[];const rec=new Set(S.copies.slice(-6).flatMap(c=>c.rids));
+  for(const T of F2.tir){let pool=RED().filter(r=>r.mat===T.mat&&r.niveau===T.niv&&(!T.ex||estEx(r,T.ex))&&!pris.includes(r));
+    for(let i=0;i<T.n;i++){let p=pool.filter(r=>!(T.themesDiff&&pris.some(x=>x.theme===r.theme)));if(!p.length)p=pool;const frais=p.filter(r=>!rec.has(r.id));const r=U.P(frais.length?frais:p);if(!r)break;pris.push(r);pool=pool.filter(x=>x!==r);}}
+  return pris.length?pris.map(r=>r.id):null;}
+/* ── texte brut (IA, lecture) ── */
+function brut(h){const d=document.createElement("div");d.innerHTML=String(h).replace(/<span class="frac"><i>([\s\S]*?)<\/i><i>([\s\S]*?)<\/i><\/span>/g,"($1)/($2)").replace(/<sup>([\s\S]*?)<\/sup>/g,"^($1)").replace(/<sub>([\s\S]*?)<\/sub>/g,"_$1");
+  d.querySelectorAll("figure").forEach(f=>{const s=f.querySelector("svg");const cap=f.querySelector("figcaption");f.replaceWith(document.createTextNode(`\n[${cap?cap.textContent.trim():"Figure"}${s&&s.getAttribute("aria-label")?" : "+s.getAttribute("aria-label"):""}]\n`));});
+  d.querySelectorAll("svg").forEach(s=>s.replaceWith(document.createTextNode(s.getAttribute("aria-label")?`[Figure : ${s.getAttribute("aria-label")}]`:"")));
+  d.querySelectorAll("tr").forEach(tr=>{tr.replaceWith(document.createTextNode("\n| "+[...tr.children].map(c=>c.textContent.trim()).join(" | ")+" |"));});
+  d.querySelectorAll("p,li,div,table,h3,h4,br").forEach(e=>e.after(document.createTextNode("\n")));
+  return d.textContent.replace(/\u202F|\u00A0/g," ").replace(/[ \t]+/g," ").replace(/\n\s*\n+/g,"\n").trim();}
+/* ── liste ── */
+let FILTRE_R={mat:"maths",niv:"Première"};
+function copies(){cadre("Copies rédigées",true);const ec=S.copieEnCours;
+  const L=RED().filter(r=>r.mat===FILTRE_R.mat&&r.niveau===FILTRE_R.niv);const H=S.copies.slice().reverse();
+  main.innerHTML=`${ec?blocCopieEnCours():""}<div class="carte ev-tete ev-outil"><span class="ev-badge ev-outil">📝 Copie rédigée · outil</span><h2>${typo("Copies rédigées, format bac")}</h2>
+<p>${typo("Des exercices où l'on rédige tout, comme le jour J : démonstrations, calculs justifiés, textes argumentés, exploitation de documents. Tu écris au clavier ou sur une feuille, puis tu te corriges critère par critère avec le corrigé modèle à côté : ta note se calcule toute seule.")}</p>
+<p class="petit">${typo("🔒 Ta copie et ses photos restent sur cet appareil. Pour un deuxième regard, l'appli prépare une consigne à coller dans une IA ou à envoyer à un adulte : rien ne part sans toi.")}</p></div>
+<div class="carte"><h3 style="margin-top:0">🎓 ${typo("Épreuve complète rédigée")}</h3><p class="petit">${typo("Plusieurs exercices tirés au sort, un seul chrono, la copie rendue à la fin du temps.")}</p>
+<div class="ex-fmts">${Object.entries(FMTR).map(([k,f])=>`<button class="ev-ligne ev-outil" data-fmtr="${k}"><span class="emo" aria-hidden="true">🎓</span><span class="txt"><b>${typo(f.nom)}</b><small>${fmtMin(f.min)}</small></span></button>`).join("")}</div></div>
+<div class="carte"><h3 style="margin-top:0">📝 ${typo("Un exercice à la fois")}</h3>
+<div class="ev-onglets" style="margin-bottom:8px" role="tablist">${Object.entries(MATR).map(([k,n])=>`<button role="tab" data-fm="${k}" aria-selected="${FILTRE_R.mat===k}" class="ev-onglet ev-outil${FILTRE_R.mat===k?" actif":""}">${n}</button>`).join("")}</div>
+<div class="ev-onglets" style="margin-bottom:8px" role="tablist">${["Première","Terminale"].map(n=>`<button role="tab" data-fn="${n}" aria-selected="${FILTRE_R.niv===n}" class="ev-onglet ev-outil${FILTRE_R.niv===n?" actif":""}">${n}</button>`).join("")}</div>
+${L.length?L.map(r=>{const fait=S.copies.filter(c=>c.rids.length===1&&c.rids[0]===r.id&&c.n20!=null);const der=fait[fait.length-1];return `<button class="ev-ligne ev-outil" data-go="#/copie/${r.id}"><span class="emo" aria-hidden="true">📝</span><span class="txt"><b>${typo(esc(r.titre))}</b><small>${typo(r.type?r.type+" · ":"")}${typo(r.theme)} · ${virg(r.pts)} pts · ${fmtMin(r.min)} · ${typo(r.calc)}</small></span>${der?`<b class="ex-note">${virg(der.n20)}/20</b>`:""}</button>`;}).join(""):`<p class="vide-msg">${typo("Pas encore de sujet ici.")}</p>`}</div>
+<div class="carte"><h3>📈 ${typo("Mes copies")}</h3>${graphe(S.copies.filter(c=>c.n20!=null).map(c=>({d:c.d,note:c.n20,dur:c.dur,type:"outil"})),{label:"Évolution des notes de copies rédigées"})}
+${H.length?H.map(c=>`<button class="ev-ligne ev-outil" data-go="#/copie-corr/${c.id}"><span class="emo" aria-hidden="true">${c.fmt?"🎓":"📝"}</span><span class="txt"><b>${typo(esc(c.titre))}</b><small>${new Date(c.d).toLocaleDateString("fr-FR")} · ${c.mode==="papier"?"sur papier":"au clavier"}${c.dur?" · "+fmtDur(c.dur):""}${c.n20==null?" · à corriger":""}</small></span>${c.n20!=null?`<b class="ex-note">${virg(c.n20)}/20</b>`:`<b class="ex-note">✍️</b>`}</button>`).join(""):""}</div>`;
+  main.querySelectorAll("[data-fm]").forEach(b=>b.onclick=()=>{FILTRE_R.mat=b.dataset.fm;copies();});
+  main.querySelectorAll("[data-fn]").forEach(b=>b.onclick=()=>{FILTRE_R.niv=b.dataset.fn;copies();});
+  main.querySelectorAll("[data-fmtr]").forEach(b=>b.onclick=()=>aller("#/epreuve-r/"+b.dataset.fmtr));}
+function blocCopieEnCours(){const ec=S.copieEnCours;return `<div class="carte ex-encours"><b>✍️ ${typo("Copie en cours")}</b><p class="petit">${typo(esc(ec.titre))}${ec.min?" · "+(ec.pause?"en pause":"il reste "+fmtMin(Math.ceil(resteEx(ec)/60e3))):""}</p><p style="margin:6px 0 0"><button class="gros-btn primaire" data-go="#/copie-ecrire">${typo("Reprendre ma copie")}</button></p></div>`;}
+/* ── sujet (un exercice ou une épreuve) ── */
+const htmlExo=(r,j,avecCorr)=>`<div class="red-exo"><h3>${typo((j!=null?"Exercice "+(j+1)+" · ":"")+esc(r.titre))} <small class="petit">(${virg(r.pts)} points)</small></h3>${r.type?`<p class="petit">${typo(r.type)}</p>`:""}<div class="red-enonce">${tv(r.enonce)}</div>${r.questions.map((q,i)=>`<div class="red-q">${tv(q.q)}<p class="petit">${virg(q.pts)} pt${q.pts>=2?"s":""}</p>${avecCorr?`<div class="ev-expl">${tv(q.corrige)}</div>`:""}</div>`).join("")}</div>`;
+function sujetCopie(rids,fk){const R=rids.map(redDe).filter(Boolean);if(!R.length)return aller("#/copies");const F2=fk?FMTR[fk]:null;const r0=R[0];
+  const min=F2?F2.min:r0.min,sur=R.reduce((t,r)=>t+r.pts,0),titre=F2?F2.nom:r0.titre;cadre(F2?"Épreuve rédigée":"Copie rédigée",true);
+  main.innerHTML=`${S.copieEnCours?blocCopieEnCours():""}<div class="carte ev-tete ev-outil"><span class="ev-badge ev-outil">📝 ${F2?"Épreuve rédigée":"Copie rédigée"} · outil</span><h2>${typo(esc(titre))}</h2>
+<p class="petit">${typo(`${R.length>1?R.length+" exercices · ":""}${virg(sur)} points${sur!==20?" (ramenés sur 20)":""} · ${F2?"durée":"durée conseillée"} ${fmtMin(min)} · ${R.map(r=>r.calc).filter((v,i,a)=>a.indexOf(v)===i).join(" / ")}`)}</p>${F2?`<p class="petit">${typo(F2.src)}</p>`:`<p class="petit">${typo(r0.source||"")}</p>`}
+<p><b>${typo("Comment rédiger ta copie ?")}</b></p><div class="grille2"><button class="gros-btn primaire" data-mode="clavier">⌨️ ${typo("Au clavier")}</button><button class="gros-btn secondaire" data-mode="papier">📄 ${typo("Sur papier, puis photos")}</button></div>
+${F2?`<p class="petit">${typo("Un seul compte à rebours ; pause seulement avec le code parent ; la copie est rendue à la fin du temps.")}</p>`:`<label class="ligne-sauv"><span>${typo("⏱️ Avec un chrono (durée conseillée)")}</span><input type="checkbox" id="avecChr"></label>`}
+<div class="grille2"><button class="gros-btn secondaire" id="spdf">📄 ${typo("Sujet en PDF")}</button><button class="gros-btn secondaire" id="sdoc">📝 ${typo("Sujet en Word")}</button></div>
+${F2?`<p style="text-align:center"><button class="lien-btn" id="autreR">🔁 ${typo("Tirer un autre sujet")}</button></p>`:""}</div>
+<div class="carte">${R.map((r,j)=>htmlExo(r,R.length>1?j:null,false)).join("")}</div>`;
+  const D={rids,fk,titre,min,sur};
+  $("#spdf").onclick=e=>exporterCopie(e.currentTarget,D,"pdf",false);$("#sdoc").onclick=e=>exporterCopie(e.currentTarget,D,"docx",false);
+  if($("#autreR"))$("#autreR").onclick=()=>{const n=composerRedige(fk);if(n){S.copiePrete={fk,rids:n};sauver();sujetCopie(n,fk);}};
+  main.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{if(S.copieEnCours&&!confirm(typo("Une autre copie est en cours. L'abandonner pour commencer celle-ci ?")))return;
+    const chr=F2||($("#avecChr")&&$("#avecChr").checked);
+    S.copieEnCours={id:"cp"+Date.now().toString(36),rids,fk:fk||null,titre,mode:b.dataset.mode,rep:R.map(r=>r.questions.map(()=>"")),photos:[],t0:Date.now(),min:chr?min:0,pauses:0,pause:0,sur};delete S.copiePrete;sauver();aller("#/copie-ecrire");});}
+function epreuveR(fk){if(!FMTR[fk])return aller("#/copies");let P=S.copiePrete;if(!P||P.fk!==fk){const n=composerRedige(fk);if(!n){cadre("Épreuve rédigée",true);main.innerHTML=`<p class="vide-msg">${typo("Pas assez de sujets pour composer cette épreuve.")}</p>`;return;}P=S.copiePrete={fk,rids:n};sauver();}sujetCopie(P.rids,fk);}
+/* ── écrire ── */
+const TOUCHES=["²","³","ⁿ","√","π","×","÷","−","±","≤","≥","≠","≈","∈","ℝ","∞","→","⇔","⇒","Δ","′","∫","Σ","ln","e^","⁻¹","₂","₃","⁺","⁻","°","µ","λ","θ"];
+function copieExpire(){const ec=S.copieEnCours;return !!(ec&&ec.min&&!ec.pause&&resteEx(ec)<=0);}
+function copieEcrire(){const ec=S.copieEnCours;if(!ec)return aller("#/copies");if(copieExpire())return rendreCopie(true);const R=ec.rids.map(redDe);if(R.some(r=>!r)){delete S.copieEnCours;sauver();toast("Ce sujet a été retiré.");return aller("#/copies");}
+  cadre(ec.fk?"Épreuve rédigée":"Ma copie",true);let champ=null;
+  const zoneQ=(r,j,q,i)=>`<div class="red-q">${tv(q.q)}<p class="petit">${virg(q.pts)} pt${q.pts>=2?"s":""}</p>${ec.mode==="clavier"?`<textarea class="red-rep" data-j="${j}" data-i="${i}" rows="5" aria-label="Ma réponse, exercice ${j+1}, question ${i+1}" spellcheck="true" lang="fr">${esc(ec.rep[j][i]||"")}</textarea>`:""}</div>`;
+  main.innerHTML=`<div class="carte ex-chrono-barre"><b>✍️ ${typo(esc(ec.titre))}</b> ${ec.min?`<span id="resteC" class="ex-reste" aria-live="off"></span> <button class="lien-btn" id="pauseC">${ec.pause?"▶️ Reprendre":"⏸️ Pause"}</button>`:`<span class="petit" id="tpsC"></span>`}</div>
+${ec.pause?`<div class="carte"><p>${typo("Épreuve en pause.")}</p></div>`:`${ec.mode==="papier"?`<div class="carte"><p>${typo("Rédige sur ta feuille : numérote bien chaque exercice et chaque question. Quand tu as fini, photographie chaque page, à plat et bien éclairée.")}</p>
+<label class="gros-btn photo" for="pimg" style="cursor:pointer">📸 ${typo("Photographier une page")}</label><input id="pimg" type="file" accept="image/*" capture="environment" hidden><p style="text-align:center"><button class="lien-btn" id="pgal">${typo("ou choisir des images")}</button></p><div id="pmini" class="red-minis"></div></div>`:""}
+${R.map((r,j)=>`<div class="carte red-exo"><h3>${typo((R.length>1?"Exercice "+(j+1)+" · ":"")+esc(r.titre))} <small class="petit">(${virg(r.pts)} points)</small></h3><div class="red-enonce">${tv(r.enonce)}</div>${r.questions.map((q,i)=>zoneQ(r,j,q,i)).join("")}</div>`).join("")}
+${ec.mode==="clavier"?`<div class="red-clavier" id="clav" role="toolbar" aria-label="Symboles">${TOUCHES.map(t=>`<button type="button" data-t="${esc(t)}">${t}</button>`).join("")}</div>`:""}
+<p><button class="gros-btn primaire" id="rendreC">${typo("Rendre ma copie et la corriger")}</button></p><p style="text-align:center"><button class="lien-btn" id="abandC">${typo("Abandonner cette copie")}</button></p>`}`;
+  const tick=()=>{if(!S.copieEnCours)return clearInterval(window._cpt);if(ec.min){const s=Math.ceil(resteEx(ec)/1000);const e=$("#resteC");if(e)e.textContent=ec.pause?"en pause":"⏳ "+(s>=3600?Math.floor(s/3600)+" h "+String(Math.floor(s%3600/60)).padStart(2,"0"):Math.floor(s/60)+" min "+String(s%60).padStart(2,"0"));if(!ec.pause&&s<=0){clearInterval(window._cpt);sauver();toast("Temps écoulé : la copie est rendue.");rendreCopie(true);}}else{const e=$("#tpsC");if(e)e.textContent="⏱️ "+fmtDur(Math.round((Date.now()-ec.t0)/1000));}};
+  clearInterval(window._cpt);window._cpt=setInterval(tick,1000);tick();
+  if($("#pauseC"))$("#pauseC").onclick=async()=>{if(ec.pause){ec.pauses+=Date.now()-ec.pause;ec.pause=0;sauver();return copieEcrire();}if(!pinOk())return toast("Pas de code parent : la pause n'est pas possible.");if(await demanderPin("Code parent pour mettre en pause")){ec.pause=Date.now();sauver();copieEcrire();}};
+  if(ec.pause)return;
+  main.querySelectorAll(".red-rep").forEach(t=>{t.oninput=()=>{ec.rep[+t.dataset.j][+t.dataset.i]=t.value;clearTimeout(t._s);t._s=setTimeout(sauver,400);};t.onfocus=()=>{champ=t;};});
+  if($("#clav"))$("#clav").onmousedown=e=>e.preventDefault();
+  main.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{const t=champ||main.querySelector(".red-rep");if(!t)return;const v=b.dataset.t,a=t.selectionStart??t.value.length,z=t.selectionEnd??a;t.value=t.value.slice(0,a)+v+t.value.slice(z);t.selectionStart=t.selectionEnd=a+v.length;t.focus();t.oninput();});
+  const minis=async()=>{const z=$("#pmini");if(!z)return;z.innerHTML="";for(const [n,k] of ec.photos.entries()){const u=await PH.lire(k).catch(()=>null);if(!u)continue;const d=document.createElement("div");d.className="red-mini";d.innerHTML=`<img src="${u}" alt="Page ${n+1}"><button class="lien-btn" data-x="${n}">✕ Retirer</button>`;z.appendChild(d);}
+    z.querySelectorAll("[data-x]").forEach(b=>b.onclick=async()=>{const k=ec.photos.splice(+b.dataset.x,1)[0];await PH.ote(k).catch(()=>{});sauver();minis();});};
+  if($("#pimg")){const inp=$("#pimg");$("#pgal").onclick=()=>{inp.removeAttribute("capture");inp.multiple=true;inp.click();inp.setAttribute("capture","environment");inp.multiple=false;};
+    inp.onchange=async e=>{for(const f of [...e.target.files]){try{const u=await photoCopie(f);const k=ec.id+"-"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);await PH.mettre(k,u);ec.photos.push(k);sauver();}catch(er){toast("La photo n'a pas pu être enregistrée.");}}inp.value="";minis();};minis();}
+  $("#rendreC").onclick=()=>{if(ec.mode==="papier"&&!ec.photos.length&&!confirm(typo("Aucune photo de ta copie. La corriger quand même, en regardant ta feuille ?")))return;
+    if(ec.mode==="clavier"){const v=ec.rep.flat().filter(x=>!x.trim()).length;if(!confirm(v?`${v} question${v>1?"s":""} sans réponse. Rendre ta copie quand même ?`:"Rendre ta copie ? Tu ne pourras plus la modifier."))return;}rendreCopie(false);};
+  $("#abandC").onclick=async()=>{if(!confirm(typo("Abandonner cette copie ? Ce que tu as écrit sera effacé.")))return;for(const k of ec.photos)await PH.ote(k).catch(()=>{});delete S.copieEnCours;sauver();clearInterval(window._cpt);aller("#/copies");};}
+function rendreCopie(auto){const ec=S.copieEnCours;if(!ec)return;clearInterval(window._cpt);const fin=ec.min?Math.min(Date.now(),finEx(ec)):Date.now();
+  const R=ec.rids.map(redDe);const c={id:ec.id,rids:ec.rids,fk:ec.fk,fmt:ec.fk,titre:ec.titre,mode:ec.mode,rep:ec.rep,photos:ec.photos,d:Date.now(),dur:Math.round((fin-ec.t0-ec.pauses)/1000),min:ec.min||null,auto:!!auto,sur:ec.sur,
+    crit:R.map(r=>r.questions.map(q=>q.criteres.map(()=>false))),n20:null,ia:""};
+  S.copies.push(c);S.copies=S.copies.slice(-80);delete S.copieEnCours;sauver();aller("#/copie-corr/"+c.id);}
+/* ── corriger ── */
+const ptsCopie=c=>{let t=0;c.rids.forEach((id,j)=>{const r=redDe(id);if(!r)return;r.questions.forEach((q,i)=>q.criteres.forEach((k,n)=>{if(c.crit[j]&&c.crit[j][i]&&c.crit[j][i][n])t+=k[1];}));});return Math.round(t*100)/100;};
+const surCopie=c=>c.rids.reduce((t,id)=>{const r=redDe(id);return t+(r?r.pts:0);},0);
+function promptIA(c){const R=c.rids.map(redDe).filter(Boolean);let s=`Tu es correcteur ou correctrice du baccalauréat français (voie générale). Corrige avec bienveillance mais sans indulgence la copie d'une élève, en appliquant STRICTEMENT le barème par critères ci-dessous. Un critère est « oui » seulement s'il est clairement satisfait dans la copie (le résultat seul, sans la justification demandée, ne suffit pas). Le corrigé modèle sert de référence : une autre méthode juste et rigoureuse vaut autant.\n\n`;
+  R.forEach((r,j)=>{s+=`=== EXERCICE ${j+1} : ${r.titre} (${virg(r.pts)} points${r.type?", "+r.type:""}) ===\nÉNONCÉ :\n${brut(r.enonce)}\n\n`;r.questions.forEach((q,i)=>{s+=`--- Question ${j+1}.${i+1} (${virg(q.pts)} pt) ---\n${brut(q.q)}\nCORRIGÉ MODÈLE :\n${brut(q.corrige)}\nBARÈME :\n${q.criteres.map((k,n)=>`E${j+1}-Q${i+1}-C${n+1} (${virg(k[1])} pt) : ${k[0]}`).join("\n")}\n`;
+    s+=c.mode==="clavier"?`COPIE DE L'ÉLÈVE :\n${(c.rep[j]&&c.rep[j][i]||"").trim()||"(pas de réponse)"}\n\n`:"\n";});});
+  if(c.mode!=="clavier")s+=`La copie de l'élève est manuscrite : elle est dans les photos jointes (${c.photos.length} page${c.photos.length>1?"s":""}). Si un passage est illisible, dis-le et ne l'invente pas.\n\n`;
+  s+=`RÉPONDS EXACTEMENT DANS CE FORMAT :\n1) Une ligne par critère, dans l'ordre, sous la forme « E1-Q1-C1 : oui » ou « E1-Q1-C1 : non », suivie d'un tiret et d'une justification courte.\n2) Puis « NOTE : x / ${virg(surCopie(c))} ».\n3) Puis trois conseils précis pour progresser, à partir des erreurs de la copie.`;return s;}
+function lireIA(c,txt){let n=0;const re=/E(\d+)\s*-\s*Q(\d+)\s*-\s*C(\d+)\s*[:=]\s*\**\s*(oui|non)/gi;let m;while((m=re.exec(txt))){const j=+m[1]-1,i=+m[2]-1,k=+m[3]-1;if(c.crit[j]&&c.crit[j][i]&&k<c.crit[j][i].length){c.crit[j][i][k]=/oui/i.test(m[4]);n++;}}return n;}
+async function photosDe(c){const out=[];for(const k of c.photos||[]){const u=await PH.lire(k).catch(()=>null);if(u)out.push(u);}return out;}
+function copieCorr(id){const c=S.copies.find(x=>x.id===id);if(!c)return aller("#/copies");const R=c.rids.map(redDe);cadre("Corriger ma copie",true);
+  if(R.some(r=>!r)){main.innerHTML=`<div class="carte"><p>${typo("Un des sujets de cette copie a été retiré ou corrigé depuis. La note enregistrée est gardée"+(c.n20!=null?" : "+virg(c.n20)+"/20.":"."))}</p></div>`;return;}
+  const sur=surCopie(c);
+  const aff=()=>{const t=ptsCopie(c);main.innerHTML=`<div class="carte ev-tete ev-outil"><span class="ev-badge ev-outil">📝 ${c.fk?"Épreuve rédigée":"Copie rédigée"} · outil</span><h2>${typo(esc(c.titre))}</h2>
+<p class="petit">${new Date(c.d).toLocaleDateString("fr-FR")} · ${c.mode==="papier"?"sur papier":"au clavier"}${c.dur?" · "+fmtDur(c.dur)+(c.min?" sur "+fmtMin(c.min):""):""}${c.auto?" · rendue à la fin du temps":""}</p>
+<p>${typo("Pour chaque question, lis le corrigé modèle, puis coche seulement les critères vraiment présents dans ta copie. Une autre méthode juste compte aussi. Sois honnête : c'est ce qui te fera progresser.")}</p>
+<p class="ex-note-grand" aria-live="polite"><b id="totC">${virg(t)}</b> / ${virg(sur)}${sur!==20?` · <b>${virg(Math.round(t/sur*200)/10)}</b>/20`:""}</p></div>
+<div class="carte" id="photosC" hidden><h3 style="margin-top:0">📷 ${typo("Ma copie")}</h3><div class="red-minis" id="pmini2"></div></div>
+${R.map((r,j)=>`<div class="carte red-exo"><details${R.length===1?" open":""}><summary><b>${typo((R.length>1?"Exercice "+(j+1)+" · ":"")+esc(r.titre))}</b> · <span data-sx="${j}">${virg(r.questions.reduce((s,q,i)=>s+q.criteres.reduce((u,k,n)=>u+(c.crit[j][i][n]?k[1]:0),0),0))}</span> / ${virg(r.pts)}</summary>
+<div class="red-enonce">${tv(r.enonce)}</div>${r.questions.map((q,i)=>`<div class="red-q">${tv(q.q)}
+${c.mode==="clavier"?`<div class="red-copie"><b>${typo("Ma réponse :")}</b><div>${esc((c.rep[j][i]||"").trim()||"(pas de réponse)").replace(/\n/g,"<br>")}</div></div>`:""}
+<details class="red-corrige"><summary>${typo("Voir le corrigé modèle")}</summary><div class="ev-expl">${tv(q.corrige)}</div></details>
+<fieldset class="red-crit"><legend>${typo("Barème")} · ${virg(q.pts)} pt${q.pts>=2?"s":""}</legend>${q.criteres.map((k,n)=>`<label><input type="checkbox" data-c="${j}.${i}.${n}" ${c.crit[j][i][n]?"checked":""}><span>${tv(k[0])}</span><b>${virg(k[1])}</b></label>`).join("")}</fieldset></div>`).join("")}</details></div>`).join("")}
+<div class="carte"><h3 style="margin-top:0">🤖 ${typo("Un deuxième regard")}</h3><p class="petit">${typo("L'appli prépare une consigne complète : sujet, corrigé, barème"+(c.mode==="clavier"?" et ta copie":"")+". Colle-la dans l'IA de ton choix"+(c.mode==="clavier"?"":", avec les photos de ta copie")+", puis colle sa réponse ici : les critères se cochent tout seuls, et tu vérifies. Une IA peut se tromper : le corrigé modèle fait foi.")}</p>
+<div class="grille2"><button class="gros-btn secondaire" id="cpIA">📋 ${typo("Copier la consigne")}</button><button class="gros-btn secondaire" id="parta">📤 ${typo(c.mode==="clavier"?"Partager la consigne":"Partager consigne et photos")}</button></div>
+<textarea id="repIA" rows="4" placeholder="${typo("Colle ici la réponse de l'IA")}" aria-label="Réponse de l'IA">${esc(c.ia||"")}</textarea><p><button class="gros-btn secondaire" id="lisIA">${typo("Pré-cocher avec cette réponse")}</button></p></div>
+<div class="grille2"><button class="gros-btn secondaire" id="cpdf">📄 ${typo("Corrigé et barème en PDF")}</button><button class="gros-btn secondaire" id="cdoc">📝 ${typo("Corrigé et barème en Word")}</button></div>
+<p><button class="gros-btn primaire" id="valC">${typo(c.n20==null?"Enregistrer ma note":"Mettre à jour ma note")}</button></p>${c.n20!=null?blocDiagCopie(c):""}`;
+    main.querySelectorAll("[data-c]").forEach(b=>b.onchange=()=>{const [j,i,n]=b.dataset.c.split(".").map(Number);c.crit[j][i][n]=b.checked;sauver();const t2=ptsCopie(c);$("#totC").textContent=virg(t2);const sx=main.querySelector(`[data-sx="${j}"]`);if(sx)sx.textContent=virg(R[j].questions.reduce((s,q,ii)=>s+q.criteres.reduce((u,k,nn)=>u+(c.crit[j][ii][nn]?k[1]:0),0),0));aff2();});
+    const aff2=()=>{const t2=ptsCopie(c);const e=main.querySelector(".ex-note-grand");if(e)e.innerHTML=`<b id="totC">${virg(t2)}</b> / ${virg(sur)}${sur!==20?` · <b>${virg(Math.round(t2/sur*200)/10)}</b>/20`:""}`;};
+    $("#cpIA").onclick=async()=>{const p=promptIA(c);try{await navigator.clipboard.writeText(p);toast("Consigne copiée.");}catch(e){const t=$("#repIA");const v=t.value;t.value=p;t.select();try{document.execCommand("copy");toast("Consigne copiée.");}catch(e2){toast("Copie impossible sur cet appareil.");}t.value=v;}};
+    $("#parta").onclick=async()=>{const p=promptIA(c);try{const files=[];if(c.mode!=="clavier"){const ph=await photosDe(c);ph.forEach((u,n)=>files.push(new File([dataVersU8(u)],`copie-page-${n+1}.jpg`,{type:"image/jpeg"})));}
+      const data={title:"Copie à corriger",text:p};if(files.length&&navigator.canShare&&navigator.canShare({files}))data.files=files;if(navigator.share)await navigator.share(data);else{await navigator.clipboard.writeText(p);toast("Partage indisponible : consigne copiée.");}}catch(e){if(e&&e.name!=="AbortError")toast("Le partage n'a pas abouti.");}};
+    $("#lisIA").onclick=()=>{const v=$("#repIA").value;c.ia=v;const n=lireIA(c,v);sauver();if(!n)return toast("Aucun critère reconnu : vérifie que la réponse suit le format « E1-Q1-C1 : oui ».");const y=scrollY;aff();scrollTo(0,y);toast(`${n} critère${n>1?"s":""} pré-coché${n>1?"s":""} : vérifie-les.`);};
+    $("#repIA").oninput=e=>{c.ia=e.target.value;clearTimeout(e.target._s);e.target._s=setTimeout(sauver,500);};
+    $("#cpdf").onclick=e=>exporterCopie(e.currentTarget,{rids:c.rids,fk:c.fk,titre:c.titre,min:c.min||R[0].min,sur},"pdf",true);
+    $("#cdoc").onclick=e=>exporterCopie(e.currentTarget,{rids:c.rids,fk:c.fk,titre:c.titre,min:c.min||R[0].min,sur},"docx",true);
+    $("#valC").onclick=()=>validerCopie(c);
+    if(c.photos&&c.photos.length)photosDe(c).then(ph=>{if(!ph.length)return;$("#photosC").hidden=false;$("#pmini2").innerHTML=ph.map((u,n)=>`<a href="${u}" target="_blank" rel="noopener" class="red-mini"><img src="${u}" alt="Page ${n+1} de ma copie"></a>`).join("");});};
+  aff();}
+function validerCopie(c){const prem=c.n20==null;const sur=surCopie(c),t=ptsCopie(c);c.n20=Math.round(t/sur*200)/10;c.obt=t;c.sur=sur;
+  if(prem){const gain=Math.round(c.n20)*5;S.xp+=gain;marquerJour();S.sessions.push({d:Date.now(),t:"📝 Copie rédigée · "+c.titre,bons:Math.round(t*4),nb:Math.round(sur*4),dur:c.dur||0,g:gain});S.sessions=S.sessions.slice(-500);}
+  diagCopie(c).filter(x=>x.r<.6).forEach(x=>{const e=S.comp[x.id];if(e)Object.keys(e).sort().slice(0,1).forEach(n=>{e[n].prochain=Date.now()-60000;});});
+  sauver();majXP();son(c.n20>=10?"fin":"ko");if(prem&&c.n20>=16)confettis();toast(`Note enregistrée : ${virg(c.n20)}/20`);const y=scrollY;copieCorr(c.id);scrollTo(0,y);}
+function diagCopie(c){const m={};c.rids.forEach((id,j)=>{const r=redDe(id);if(!r)return;let o=0;r.questions.forEach((q,i)=>q.criteres.forEach((k,n)=>{if(c.crit[j][i][n])o+=k[1];}));(r.comp||[]).forEach(cid=>{const x=m[cid]=m[cid]||{id:cid,o:0,p:0};x.o+=o;x.p+=r.pts;});});return Object.values(m).map(x=>Object.assign(x,{r:x.p?x.o/x.p:0}));}
+function blocDiagCopie(c){const D=diagCopie(c);return `<div class="carte"><h3 style="margin-top:0">🔎 ${typo("Ce que dit ta copie")}</h3><p><b>${virg(c.n20)}/20</b>${c.sur!==20?typo(` (${virg(c.obt)} / ${virg(c.sur)})`):""}</p>
+<ul>${D.map(x=>{const k=parId(x.id);return k?`<li>${x.r>=.8?"✅":x.r>=.6?"🟡":"🔁"} <button class="lien-btn" data-go="#/c/${k.id}">${typo(k.titre)}</button> · ${Math.round(x.r*100)} %${x.r<.6?typo(" : à revoir, la leçon est remise dans tes révisions"):""}</li>`:"";}).join("")}</ul></div>`;}
+/* points des copies dans les graphiques par compétence */
+function pointsCopies(cid){return S.copies.filter(c=>c.n20!=null).map(c=>{const x=diagCopie(c).find(y=>y.id===cid);return x?{d:c.d,note:Math.round(x.r*200)/10,dur:c.dur||0,type:"outil"}:null;}).filter(Boolean);}
+/* ── export sujet / corrigé + barème ── */
+async function blocsHTML(h){const d=document.createElement("div");d.innerHTML=h;const out=[];
+  const pousserP=e=>{const r=htmlRuns(e.innerHTML);if(r.some(x=>x.t.trim()))out.push({k:"p",runs:r,li:e.tagName==="LI"});};
+  for(const e of [...d.childNodes]){if(e.nodeType===3){if(e.textContent.trim())out.push({k:"p",runs:[{t:e.textContent.trim()}]});continue;}if(e.nodeType!==1)continue;const tg=e.tagName;
+    if(tg==="TABLE"){out.push({k:"tab",rows:[...e.querySelectorAll("tr")].map(tr=>[...tr.children].map(td=>({runs:htmlRuns(td.innerHTML),th:td.tagName==="TH"})))});}
+    else if(tg==="FIGURE"||tg==="svg"||tg==="SVG"){const s=tg==="FIGURE"?e.querySelector("svg"):e;const cap=tg==="FIGURE"&&e.querySelector("figcaption");if(s){try{const p=await imageSvg(s.outerHTML);out.push({k:"img",img:{url:"data:image/png;base64,"+enB64(p.data),data:p.data,w:p.w,h:p.h}});}catch(er){}}if(cap)out.push({k:"p",runs:htmlRuns(cap.innerHTML),cap:true});}
+    else if(tg==="UL"||tg==="OL"){e.querySelectorAll("li").forEach(pousserP);}
+    else if(e.querySelector&&e.querySelector("table,figure,svg,p,ul,ol")){out.push(...await blocsHTML(e.innerHTML));}
+    else pousserP(e);}
+  return out;}
+async function exporterCopie(btn,D,fmt,corrige){if(btn.disabled)return;const lib=btn.innerHTML;btn.disabled=true;btn.innerHTML="⏳ Préparation…";
+  try{const R=D.rids.map(redDe).filter(Boolean);const X=[];for(const [j,r] of R.entries()){const qs=[];for(const q of r.questions)qs.push({q:await blocsHTML(q.q),pts:q.pts,corr:corrige?await blocsHTML(q.corrige):null,crit:q.criteres});X.push({titre:(R.length>1?`Exercice ${j+1} · `:"")+r.titre,pts:r.pts,type:r.type||"",calc:r.calc,en:await blocsHTML(r.enonce),qs});}
+    const titre=(D.fk?"Épreuve rédigée · ":"Copie rédigée · ")+D.titre+(corrige?" · corrigé et barème":"");const info=`${R.length>1?R.length+" exercices · ":""}${virg(D.sur)} points${D.sur!==20?" (ramenés sur 20)":""} · durée ${fmtMin(D.min)} · ${[...new Set(R.map(r=>r.calc))].join(" / ")}`;
+    const blob=fmt==="pdf"?await copiePDF(X,titre,info,corrige):copieDOCX(X,titre,info,corrige);const nom=F.nomFichier(titre,fmt).replace(/^Fiche - /,"");const r=await F.livrer(blob,nom);
+    if(r==="geste"){btn.innerHTML="📤 Toucher pour enregistrer le fichier";btn.disabled=false;btn.onclick=()=>{F.partagerMaintenant(blob,nom);btn.innerHTML=lib;btn.onclick=e=>exporterCopie(e.currentTarget,D,fmt,corrige);};return;}
+    if(r==="telecharge")toast("Fichier enregistré dans Téléchargements.");}
+  catch(e){console.error(e);toast("Le fichier n'a pas pu être préparé. Réessaie.");}btn.disabled=false;btn.innerHTML=lib;}
+async function copiePDF(X,titre,info,corrige){const pm=await F.preparerPDF();const acc="#2563EB",c=[];
+  const blocs=(B,o)=>B.map(b=>b.k==="p"?{text:pdfR(b.runs),margin:[b.li?10:0,0,0,4],italics:!!b.cap,fontSize:b.cap?9.5:(o&&o.fs)||11,color:(o&&o.col)||undefined}:b.k==="img"?{image:b.img.url,fit:[Math.min(380,b.img.w),Math.min(260,b.img.h)],margin:[0,2,0,4]}:
+    {table:{headerRows:0,body:b.rows.map(r=>r.map(td=>({text:pdfR(td.runs),bold:td.th,fontSize:9.5,fillColor:td.th?"#EEF2FB":null})))},layout:{hLineColor:"#C9CCD6",vLineColor:"#C9CCD6"},margin:[0,2,0,6]});
+  c.push({text:(F.config.nomApp+" · copie rédigée").toUpperCase(),fontSize:8.5,color:acc,characterSpacing:.6},{text:titre,fontSize:18,bold:true,margin:[0,2,0,2]},{text:info,fontSize:10,color:"#5B6272",margin:[0,0,0,6]});
+  if(!corrige)c.push({columns:[{text:"Nom : ………………………………………",fontSize:10},{text:"Date : ……………………",fontSize:10},{text:"Note : ……… / 20",fontSize:10,alignment:"right"}],margin:[0,0,0,6]});
+  c.push({canvas:[{type:"line",x1:0,y1:0,x2:515,y2:0,lineWidth:1.2,lineColor:acc}],margin:[0,0,0,10]});
+  X.forEach((x,j)=>{c.push({text:`${x.titre} (${virg(x.pts)} points)`,fontSize:13.5,bold:true,color:acc,margin:[0,j?10:4,0,4],headlineLevel:1,pageBreak:j&&!corrige?"before":undefined});if(x.type)c.push({text:x.type,fontSize:9.5,color:"#5B6272",margin:[0,0,0,4]});
+    c.push(...blocs(x.en));x.qs.forEach(q=>{c.push({stack:[{text:[{text:`(${virg(q.pts)} pt${q.pts>=2?"s":""})`,color:"#5B6272",fontSize:9.5}],margin:[0,4,0,2]},...blocs(q.q)],unbreakable:false});
+      if(corrige){c.push({text:"Corrigé",bold:true,color:"#15803D",margin:[0,4,0,2]},...blocs(q.corr,{col:"#33384A"}));c.push({table:{widths:["*",40],body:[[{text:"Critère",bold:true,fontSize:9.5},{text:"Points",bold:true,fontSize:9.5,alignment:"right"}]].concat(q.crit.map(k=>[{text:pdfR(htmlRuns(k[0])),fontSize:9.5},{text:virg(k[1]),fontSize:9.5,alignment:"right"}]))}, layout:{hLineColor:"#C9CCD6",vLineColor:"#C9CCD6",fillColor:i=>i===0?"#EEF2FB":null},margin:[0,4,0,8]});}
+      else c.push({canvas:Array.from({length:Math.max(4,Math.round(q.pts*4))},(_,i)=>({type:"line",x1:0,y1:18+i*20,x2:515,y2:18+i*20,lineWidth:.5,lineColor:"#C9CCD6",dash:{length:2}})),margin:[0,0,0,8]});});});
+  const d={pageSize:"A4",pageMargins:[40,36,40,42],info:{title:titre,author:F.config.nomApp},defaultStyle:{font:"Fiche",fontSize:11,lineHeight:1.2,color:"#1B2333"},content:c,
+    footer:(p,n)=>({columns:[{text:F.config.nomApp+" · copie rédigée",color:"#8A8FA0"},{text:p+" / "+n,alignment:"right",color:"#8A8FA0"}],fontSize:8,margin:[40,14,40,0]})};
+  return new Promise((ok,ko)=>{try{pm.createPdf(d).getBlob(ok);}catch(e){ko(e);}});}
+function copieDOCX(X,titre,info,corrige){const XE=s=>String(s).replace(/[&<>"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));const hx="2563EB";
+  const R=(rs,o)=>rs.map(r=>`<w:r><w:rPr>${r.b||(o&&o.b)?"<w:b/>":""}${r.i||(o&&o.i)?"<w:i/>":""}${o&&o.c?`<w:color w:val="${o.c}"/>`:""}${o&&o.sz?`<w:sz w:val="${o.sz}"/><w:szCs w:val="${o.sz}"/>`:""}${r.sup?'<w:vertAlign w:val="superscript"/>':r.sub?'<w:vertAlign w:val="subscript"/>':""}</w:rPr>${String(r.t).split("\n").map(t=>`<w:t xml:space="preserve">${XE(t)}</w:t>`).join("<w:br/>")}</w:r>`).join("");
+  const P=(inner,pp)=>`<w:p><w:pPr>${pp||""}<w:spacing w:before="0" w:after="80"/></w:pPr>${inner}</w:p>`;const T=t=>[{t}];
+  const bord='<w:tblBorders>'+["top","left","bottom","right","insideH","insideV"].map(s=>`<w:${s} w:val="single" w:sz="4" w:space="0" w:color="C9CCD6"/>`).join("")+'</w:tblBorders>';
+  const TAB=rows=>`<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/>${bord}</w:tblPr>${rows.map(r=>`<w:tr>${r.map(td=>`<w:tc><w:tcPr>${td.th?'<w:shd w:val="clear" w:color="auto" w:fill="EEF2FB"/>':""}</w:tcPr>${P(R(td.runs,{sz:19,b:td.th}))}</w:tc>`).join("")}</w:tr>`).join("")}</w:tbl>`+P("");
+  const imgs=[];const blocs=(B,o)=>B.map(b=>{if(b.k==="p")return P(R(b.runs,Object.assign({i:b.cap,sz:b.cap?19:undefined},o||{})),b.li?'<w:ind w:left="360"/>':"");if(b.k==="img"){const n=imgs.length;imgs.push(Object.assign({jpeg:false},b.img));const w=Math.min(380,b.img.w),h=w*b.img.h/b.img.w;return P(F.wImage("rIdI"+n,200+n,w,h,"Document"));}return TAB(b.rows);}).join("");
+  let b=P(R(T((F.config.nomApp+" · copie rédigée").toUpperCase()),{c:hx,sz:17}))+P(R(T(titre),{b:true,sz:36}))+P(R(T(info),{c:"5B6272",sz:20}));
+  if(!corrige)b+=P(R(T("Nom : ………………………………    Date : ……………    Note : ……… / 20"),{sz:21}));
+  X.forEach((x,j)=>{b+=P(R(T(`${x.titre} (${virg(x.pts)} points)`),{b:true,c:hx,sz:27}),(j&&!corrige?'<w:pageBreakBefore/>':"")+"<w:keepNext/>");if(x.type)b+=P(R(T(x.type),{c:"5B6272",sz:19}));b+=blocs(x.en);
+    x.qs.forEach(q=>{b+=P(R(T(`(${virg(q.pts)} pt${q.pts>=2?"s":""})`),{c:"5B6272",sz:19}),"<w:keepNext/>")+blocs(q.q);
+      if(corrige){b+=P(R(T("Corrigé"),{b:true,c:"15803D"}),"<w:keepNext/>")+blocs(q.corr,{c:"33384A"});b+=TAB([[{runs:T("Critère"),th:true},{runs:T("Points"),th:true}]].concat(q.crit.map(k=>[{runs:htmlRuns(k[0])},{runs:T(virg(k[1]))}])));}
+      else b+=Array.from({length:Math.max(4,Math.round(q.pts*4))},()=>P(R(T(" ")),'<w:pBdr><w:bottom w:val="dotted" w:sz="4" w:space="1" w:color="C9CCD6"/></w:pBdr>')).join("");});});
+  return docxDe(b,imgs);}
+
 /* accès en lecture pour les tests automatiques */
+window.CIRE_COPIES={FMTR,composerRedige,ptsCopie,surCopie,promptIA,lireIA,diagCopie,brut};
 window.CIRE_EXAMEN={FMT,composerOfficiel,composerLibre,plat,ptsQ,deserE,serE,diagExamen};
 
-const VERSION="4.2.0";
+const VERSION="4.3.0";
 function bandeauMaj(){if($("#bandeauMaj"))return;const d=document.createElement("div");d.id="bandeauMaj";d.className="bandeau-maj";d.setAttribute("role","status");
   d.innerHTML=`<span>${typo("✨ Une nouvelle version est prête. Tes progrès sont gardés.")}</span><button id="bmOk">Mettre à jour</button><button id="bmNon" aria-label="Plus tard">✕</button>`;
   document.body.appendChild(d);document.body.classList.add("avec-bandeau");$("#bmOk").onclick=()=>{$("#bmOk").textContent="…";window.MAJ.appliquer();};$("#bmNon").onclick=()=>{d.remove();document.body.classList.remove("avec-bandeau");};}

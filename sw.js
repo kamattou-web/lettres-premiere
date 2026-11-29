@@ -1,9 +1,9 @@
 /* Lettres à une lycéenne : service worker. Le site kamattou-web.github.io héberge d'autres applications :
    on ne supprime que nos propres caches (préfixe "lettres-1re-"). */
-const VERSION="4.2.0";
+const VERSION="4.3.0";
 const V="lettres-1re-app-"+VERSION;
 const OCR="lettres-1re-ocr-v1";
-const FILES=["./","index.html","style.css","app.js","data/util.js","data/maths-bases.js","data/maths.js","data/expertes.js","data/pc-chimie.js","data/pc-physique.js","data/svt.js","data/tle-maths-analyse.js","data/tle-maths-autres.js","data/tle-pc.js","data/tle-svt.js","data/maths-comp.js","data/medecine.js","data/sante.js","data/fiches.js","lib/fiches-lib.js","lib/carte-lib.js","data/cartes.js","lib/maj.js","lib/pdfmake.min.js","lib/polices/LibertinusSerif-Regular.otf","lib/polices/LibertinusSerif-Bold.otf","lib/polices/LibertinusSerif-Italic.otf","lib/polices/LibertinusSerif-BoldItalic.otf","lib/polices/DejaVuSans-secours.ttf","lib/qrgen.js","lib/jsQR.js","manifest.webmanifest","icon-192.png","icon-512.png","icon-maskable-512.png","apple-touch-icon.png","favicon.png"];
+const FILES=["./","index.html","style.css","app.js","data/util.js","data/maths-bases.js","data/maths.js","data/expertes.js","data/pc-chimie.js","data/pc-physique.js","data/svt.js","data/tle-maths-analyse.js","data/tle-maths-autres.js","data/tle-pc.js","data/tle-svt.js","data/maths-comp.js","data/medecine.js","data/sante.js","data/redige.js","data/fiches.js","lib/fiches-lib.js","lib/carte-lib.js","data/cartes.js","lib/maj.js","lib/pdfmake.min.js","lib/polices/LibertinusSerif-Regular.otf","lib/polices/LibertinusSerif-Bold.otf","lib/polices/LibertinusSerif-Italic.otf","lib/polices/LibertinusSerif-BoldItalic.otf","lib/polices/DejaVuSans-secours.ttf","lib/qrgen.js","lib/jsQR.js","manifest.webmanifest","icon-192.png","icon-512.png","icon-maskable-512.png","apple-touch-icon.png","favicon.png"];
 const OCR_FILES=["ocr/tesseract.min.js","ocr/worker.min.js","ocr/tesseract-core-simd-lstm.wasm.js","ocr/tesseract-core-lstm.wasm.js","ocr/fra.traineddata"];
 /* Installation : tout est téléchargé en arrière-plan (sans cache HTTP), puis la nouvelle version attend que l'élève touche « Mettre à jour ».
    Seule exception : l'ancien système de cache ("lettres-1re-v…"), qui n'avait pas de bouton : on prend la main tout de suite, les données de l'appareil ne bougent pas. */
