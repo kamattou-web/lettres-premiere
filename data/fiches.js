@@ -3863,7 +3863,7 @@ CIRE.fiches={
 "Le muscle **tire** en raccourcissant ; les muscles vont par paires antagonistes.",
 "Les têtes de myosine accrochent l'actine, pivotent, se décrochent : glissement des filaments, grâce au calcium et à l'ATP.",
 "Respiration : glycolyse (**hyaloplasme**, glucose → 2 pyruvate), cycle de Krebs et chaîne respiratoire (**mitochondrie**).",
-"Bilan : C_{6}H_{12}O_{6} + 6 O_{2} → 6 CO_{2} + 6 H_{2}O, environ 36 ATP par glucose.",
+"Bilan : C_{6}H_{12}O_{6} + 6 O_{2} → 6 CO_{2} + 6 H_{2}O, environ **30 à 32 ATP** par glucose (36 à 38 dans des manuels plus anciens).",
 "Sprint : large place à la fermentation ; effort long : respiration."
 ],
 "methode": {
@@ -3876,11 +3876,11 @@ CIRE.fiches={
 },
 "piege": "La fermentation lactique ne produit pas de CO_{2}, et la glycolyse n'a pas lieu dans la mitochondrie mais dans le hyaloplasme.",
 "exemple": {
-"enonce": "Glucose : 2 860 kJ/mol ; ATP : 30,5 kJ/mol. Compare les rendements.",
+"enonce": "Glucose : 2 860 kJ/mol ; ATP : 30,5 kJ/mol ; respiration : 32 ATP par glucose (énoncé). Compare les rendements.",
 "solution": [
-"Respiration : 36 × 30,5 = 1 098 kJ ; 1 098 / 2 860 ≈ **38 %**.",
+"Respiration : 32 × 30,5 = 976 kJ ; 976 / 2 860 ≈ **34 %** (avec 30 ATP : 915 kJ, ≈ 32 %).",
 "Fermentation : 2 × 30,5 = 61 kJ ; 61 / 2 860 ≈ **2,1 %**.",
-"La respiration fournit 36 / 2 = 18 fois plus d'ATP par glucose."
+"La respiration fournit 32 / 2 = 16 fois plus d'ATP par glucose."
 ]
 }
 },

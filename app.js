@@ -410,7 +410,7 @@ function fichesMat(m){const M=matDe(m),doms=[...new Set(M.L().map(c=>c.dom))],L=
   F.preparerPDF().catch(()=>{});}
 
 /* ───────── mises à jour ───────── */
-const VERSION="4.0.0";
+const VERSION="4.0.1";
 function bandeauMaj(){if($("#bandeauMaj"))return;const d=document.createElement("div");d.id="bandeauMaj";d.className="bandeau-maj";d.setAttribute("role","status");
   d.innerHTML=`<span>${typo("✨ Une nouvelle version est prête. Tes progrès sont gardés.")}</span><button id="bmOk">Mettre à jour</button><button id="bmNon" aria-label="Plus tard">✕</button>`;
   document.body.appendChild(d);document.body.classList.add("avec-bandeau");$("#bmOk").onclick=()=>{$("#bmOk").textContent="…";window.MAJ.appliquer();};$("#bmNon").onclick=()=>{d.remove();document.body.classList.remove("avec-bandeau");};}
