@@ -10,7 +10,7 @@ const INTERVALLES=[1,3,7,14,30]; /* jours : J+1, J+3, J+7, J+14, J+30 (espacemen
 const PAR_SERIE=8;
 
 /* ───────── données locales ───────── */
-const defaut=()=>({profil:{prenom:"",avatar:"🦉"},xp:0,jours:[],comp:{},sessions:[],erreurs:{},explications:[],missions:{},reglages:{grand:false,contraste:false,sons:true,voix:""},v:1});
+const defaut=()=>({profil:{prenom:"",avatar:"🦉"},xp:0,jours:[],comp:{},sessions:[],erreurs:{},explications:[],missions:{},evals:{},reglages:{grand:false,contraste:false,sons:true,voix:""},v:1});
 let S;try{S=Object.assign(defaut(),JSON.parse(localStorage.getItem(CLE)||"{}"));}catch(e){S=defaut();}
 const sauver=()=>{try{localStorage.setItem(CLE,JSON.stringify(S));}catch(e){toast("Mémoire pleine : exporte une sauvegarde depuis « Mon bilan ».");}};
 C.profil=S.profil;
@@ -65,7 +65,7 @@ function cadre(titre,retour){$("#titreBarre").textContent=titre;$("#retour").hid
 
 function rendre(){stopLecture();clearInterval(window._chr);main.onclick=null;document.onkeydown=null;const h=location.hash||"#/";const p=h.slice(2).split("/");
   if(!S.profil.cree&&p[0]!=="reglages")return accueilPremier();
-  switch(p[0]){case "":return accueil();case "m":return matiere(p[1]);case "c":return competence(p[1]);case "j":return jeu(p[1],p[2]);case "defi":return defi();case "photo":return photo();case "cherche":return cherche();case "parent":return parent();case "explique":return explique(p[1]);case "missions":return missions();case "mission":return mission(p[1]);case "sync":return sync();case "reglages":return reglages();case "fiche":return fiche(p[1]);case "fiches":return fichesMat(p[1]);default:return accueil();}}
+  switch(p[0]){case "":return accueil();case "m":return matiere(p[1]);case "c":return competence(p[1]);case "j":return jeu(p[1],p[2]);case "defi":return defi();case "photo":return photo();case "cherche":return cherche();case "parent":return parent();case "explique":return explique(p[1]);case "missions":return missions();case "mission":return mission(p[1]);case "sync":return sync();case "reglages":return reglages();case "fiche":return fiche(p[1]);case "fiches":return fichesMat(p[1]);case "carte":return carteLecon(p[1]);case "evals":return evals(p[1],p[2]);case "eval":return evalAccueil(decodeURIComponent(p[1]||""));case "scan":return scan();case "scanedit":return scanEdit(decodeURIComponent(p[1]||""));case "cartes":return carteMatiere(p[1]);default:return accueil();}}
 
 /* ───────── premier lancement ───────── */
 function accueilPremier(){cadre("Bienvenue",false);const av=["🦉","🦊","🐬","🐙","🌙","🪐","🔭","🧪","🌿","🎧"];
@@ -87,6 +87,8 @@ ${MAT.filter(m=>m.L().length&&!m.option).map(m=>`<button class="matiere m-${m.k}
 ${MAT.filter(m=>m.option&&m.L().length).map(m=>`<p style="margin-top:12px"><button class="gros-btn mission-btn" data-go="#/m/${m.k}">${m.emo} ${m.nom} <small style="display:block;font-weight:400">Parcours facultatif</small></button></p>`).join("")}${(C.missions||[]).length?`<p style="margin-top:12px"><button class="gros-btn mission-btn" data-go="#/missions">🧭 Missions</button></p>`:""}
 <div class="grille2" style="margin-top:12px">
 <button class="gros-btn secondaire" data-go="#/defi">🎲 Défi mélangé</button>
+<button class="gros-btn secondaire ev-accueil" data-go="#/evals/outil">📝 Évaluations</button>
+<button class="gros-btn secondaire ev-accueil" data-go="#/scan">📷 Scanner un contrôle</button>
 <button class="gros-btn secondaire" data-go="#/cherche">🔎 Chercher une leçon</button>
 </div>
 <p style="text-align:center;margin-top:28px"><button class="lien-btn" data-go="#/parent">📊 Mon bilan (à partager)</button></p>`);}
@@ -106,9 +108,10 @@ function competence(id){const c=parId(id);if(!c)return aller("#/");cadre(c.titre
 <p class="petit">Touche un paragraphe pour l'écouter à partir de là.</p>
 ${c.etages.map((e,i)=>`<details class="carte etage n${i+1}" ${i===0?"open":""}><summary><span>${["I","II","III"][i]} · ${e.t}</span><span class="petit">${e.c}</span><span class="fl">›</span></summary><div class="contenu">${e.h}</div></details>`).join("")}
 <p class="retiens lisible">${c.retiens}</p>
-${ficheDe(c.id)?`<p><button class="gros-btn secondaire bouton-fiche" data-go="#/fiche/${c.id}">📄 Ma fiche de révision (PDF, Word)</button></p>`:""}
+${ficheDe(c.id)?`<div class="grille2"><button class="gros-btn secondaire bouton-fiche" data-go="#/fiche/${c.id}">📄 Ma fiche</button><button class="gros-btn secondaire bouton-fiche" data-go="#/carte/${c.id}">🧠 Ma carte mentale</button></div>`:""}
 <h3>✍️ Je m'entraîne</h3>
 <div class="jouer">${[1,2,3].map(n=>jouable(n)?`<button class="gros-btn ${fr?"fr-btn":"primaire"}" data-go="#/j/${c.id}/${n}">${["I","II","III"][n-1]} · ${c.etages[n-1].t}</button>`:"").join("")}<button class="gros-btn secondaire" data-go="#/j/${c.id}/0">🔀 Tout mélanger</button>${c.chrono?`<button class="gros-btn primaire" data-go="#/j/${c.id}/x">⏱️ QCM chronométré (${c.chrono} s par question)</button>`:""}</div>
+${blocEvalsLecon(c)}
 ${c.oral&&c.oral.length?`<h3>🎤 Je répète</h3><p class="petit">J'écoute, je répète, je m'écoute. Rien n'est envoyé : tout reste sur l'appareil.</p><div class="oral">${c.oral.map((o,i)=>`<div class="ligne-oral"><button class="mini" data-en="${i}" aria-label="Écouter">🔊</button><span><b lang="en">${esc(o[0])}</b><small>${esc(o[1])}</small></span><button class="mini" data-rec="${i}" aria-label="M'enregistrer">🎙️</button></div>`).join("")}</div>`:""}
 <p style="margin-top:16px"><button class="gros-btn secondaire" data-go="#/explique/${c.id}">🗣️ Je l'explique à voix haute</button></p></div>`);
   if(c.oral)main.querySelectorAll("[data-en]").forEach(b=>b.onclick=e=>{e.stopPropagation();parlerEn(c.oral[+b.dataset.en][0]);});
@@ -219,14 +222,15 @@ function tableau(){const s=stats();
 <div class="carte"><h3>🔍 Erreurs typiques (30 jours)</h3>${s.err.length?`<ul>${s.err.map(x=>`<li>${esc(x)}</li>`).join("")}</ul><p class="petit">Chaque erreur repérée a été expliquée et suivie d'un exercice coup de pouce.</p>`:`<p class="vide-msg">Aucune idée fausse repérée.</p>`}</div>
 <div class="carte"><h3>⏰ À revoir</h3>${s.rv.length?s.rv.slice(0,8).map(x=>lienComp(x.c,"Partie "+x.n)).join(""):`<p class="vide-msg">Rien pour l'instant.</p>`}</div>
 <p><button class="gros-btn primaire" id="partager">📤 Partager le bilan</button></p>
+${blocEvalsBilan()}
 <div class="carte"><h3>💾 Sauvegarde</h3><p class="petit">Les progrès sont gardés seulement sur cet appareil. Exporte-les pour les garder ou les passer sur un autre appareil.</p>
 <p><button class="gros-btn primaire" data-go="#/sync">🔄 Synchroniser avec un autre appareil</button></p><div class="grille2"><button class="gros-btn secondaire" id="exp">⬇️ Exporter</button><label class="gros-btn secondaire" for="imp" style="cursor:pointer">⬆️ Importer</label></div><input type="file" id="imp" accept="application/json,.json" hidden>
 <p style="margin-top:16px"><button class="lien-btn" id="raz" style="color:var(--ko)">Tout effacer sur cet appareil</button></p></div>
 <p class="petit">${typo("Méthode : chaque compétence est enseignée une seule fois, en entier, en trois parties. Les révisions sont proposées à J+1, J+3, J+7, J+14 puis J+30 selon les réussites, sans jamais être imposées. Programmes : mathématiques de Première, BO n° 14 du 2 avril 2026 ; Terminale, BO spécial n° 8 du 25 juillet 2019 ; physique-chimie et SVT, BO spécial n° 1 du 22 janvier 2019 ; option Maths expertes, BO spécial n° 8 du 25 juillet 2019.")}</p>`);
-  $("#partager").onclick=async()=>{const t=texteBilan();if(navigator.share){try{await navigator.share({title:"Bilan Lettres",text:t});return;}catch(e){if(e.name==="AbortError")return;}}try{await navigator.clipboard.writeText(t);toast("Bilan copié : colle-le dans un message.");}catch(e){prompt("Copie ce bilan :",t);}};
-  $("#exp").onclick=()=>{const b=new Blob([JSON.stringify(S,null,1)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=`lettres-sauvegarde-${auj()}.json`;document.body.appendChild(a);a.click();a.remove();toast("Sauvegarde exportée.");};
-  $("#imp").onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{const d=JSON.parse(t);if(!d||!d.comp)throw 0;if(d.cire&&d.data){decoder(d.data).then(B=>{fusionner(B);toast("Progrès fusionnés ✓");tableau();});return;}fusionner(Object.assign({sessions:[],jours:[],erreurs:{},missions:{},explications:[],xp:0,profil:{}},d));toast("Sauvegarde fusionnée avec cet appareil.");tableau();}).catch(()=>toast("Ce fichier n'est pas une sauvegarde l'application."));};
-  $("#raz").onclick=()=>{if(confirm("Effacer tous les progrès sur cet appareil ? C'est définitif.")){localStorage.removeItem(CLE);S=defaut();C.profil=S.profil;appliquerReglages();aller("#/");}};}
+  $("#partager").onclick=async()=>{const t=texteBilan()+texteEvalsBilan();if(navigator.share){try{await navigator.share({title:"Bilan Lettres",text:t});return;}catch(e){if(e.name==="AbortError")return;}}try{await navigator.clipboard.writeText(t);toast("Bilan copié : colle-le dans un message.");}catch(e){prompt("Copie ce bilan :",t);}};
+  $("#exp").onclick=()=>{const b=new Blob([JSON.stringify(Object.assign({},S,{classe:lireClasse()}),null,1)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=`lettres-sauvegarde-${auj()}.json`;document.body.appendChild(a);a.click();a.remove();toast("Sauvegarde exportée.");};
+  $("#imp").onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{const d=JSON.parse(t);if(!d||!d.comp)throw 0;if(d.cire&&d.data){decoder(d.data).then(B=>{fusionner(B);toast("Progrès fusionnés ✓");tableau();});return;}if(Array.isArray(d.classe)){const L=lireClasse();d.classe.forEach(e=>{if(e&&e.id&&!L.some(x=>x.id===e.id))L.push(e);});ecrireClasse(L);}delete d.classe;fusionner(Object.assign({sessions:[],jours:[],erreurs:{},missions:{},explications:[],xp:0,profil:{}},d));toast("Sauvegarde fusionnée avec cet appareil.");tableau();}).catch(()=>toast("Ce fichier n'est pas une sauvegarde l'application."));};
+  $("#raz").onclick=()=>{if(confirm("Effacer tous les progrès sur cet appareil ? C'est définitif.")){localStorage.removeItem(CLE);localStorage.removeItem(CLE_CLASSE);S=defaut();C.profil=S.profil;appliquerReglages();aller("#/");}};}
 
 /* ───────── diagnostic des erreurs ───────── */
 function diagnostiquer(q,v){if(q.pieges){const p=q.pieges.find(p=>norm(p.v)===norm(v));if(p)return p;}
@@ -305,9 +309,9 @@ function mission(id){const m=(C.missions||[]).find(x=>x.id===id);if(!m)return al
 
 /* ───────── synchronisation iPad ↔ téléphone, sans serveur ───────── */
 function compacter(){const c={};for(const id in S.comp){c[id]={};for(const n in S.comp[id]){const e=S.comp[id][n];c[id][n]=[e.boite,e.essais,e.reussis,Math.round(e.dernier/1e3),Math.round(e.prochain/1e3),Math.round((e.dernierRatio||0)*100)];}}
-  return {v:1,p:{prenom:S.profil.prenom,avatar:S.profil.avatar},x:S.xp,j:S.jours.slice(-120),c,s:S.sessions.slice(-80).map(s=>[Math.round(s.d/1e3),s.t,s.bons,s.nb,s.dur,s.g||0]),e:S.erreurs||{},m:S.missions||{},k:(S.explications||[]).slice(-40).map(x=>[Math.round(x.d/1e3),x.id,x.n,x.tot])};}
+  return {v:1,p:{prenom:S.profil.prenom,avatar:S.profil.avatar},x:S.xp,j:S.jours.slice(-120),c,s:S.sessions.slice(-80).map(s=>[Math.round(s.d/1e3),s.t,s.bons,s.nb,s.dur,s.g||0]),e:S.erreurs||{},m:S.missions||{},k:(S.explications||[]).slice(-40).map(x=>[Math.round(x.d/1e3),x.id,x.n,x.tot]),v2:Object.fromEntries(Object.entries(S.evals||{}).map(([id,L])=>[id,L.slice(-20).map(a=>[Math.round(a.d/1e3),a.dur,a.chrono?1:0,(a.q||[]).map(q=>[q.c,q.s,q.p,q.t,q.e])])]))};}
 function decompacter(o){const comp={};for(const id in o.c){comp[id]={};for(const n in o.c[id]){const a=o.c[id][n];comp[id][n]={boite:a[0],essais:a[1],reussis:a[2],dernier:a[3]*1e3,prochain:a[4]*1e3,dernierRatio:a[5]/100};}}
-  return {profil:o.p||{},xp:o.x||0,jours:o.j||[],comp,sessions:(o.s||[]).map(a=>({d:a[0]*1e3,t:a[1],bons:a[2],nb:a[3],dur:a[4],g:a[5]})),erreurs:o.e||{},missions:o.m||{},explications:(o.k||[]).map(a=>({d:a[0]*1e3,id:a[1],n:a[2],tot:a[3]}))};}
+  return {profil:o.p||{},xp:o.x||0,jours:o.j||[],comp,sessions:(o.s||[]).map(a=>({d:a[0]*1e3,t:a[1],bons:a[2],nb:a[3],dur:a[4],g:a[5]})),erreurs:o.e||{},missions:o.m||{},explications:(o.k||[]).map(a=>({d:a[0]*1e3,id:a[1],n:a[2],tot:a[3]})),evals:Object.fromEntries(Object.entries(o.v2||{}).map(([id,L])=>[id,L.map(a=>{const q=a[3].map(x=>({c:x[0],s:x[1],p:x[2],t:x[3],e:x[4]}));return {d:a[0]*1e3,dur:a[1],chrono:!!a[2],q,pts:q.reduce((t,x)=>t+x.p,0),sur:q.reduce((t,x)=>t+x.s,0)};})]))};}
 /* fusion : pour chaque compétence × étage, on garde l'état le plus récent ; on réunit séances, jours, erreurs */
 function fusionner(B){const A=S;const memeSeance=(x,y)=>Math.abs(x.d-y.d)<2000&&x.t===y.t;
   for(const id in B.comp){A.comp[id]=A.comp[id]||{};for(const n in B.comp[id]){const a=A.comp[id][n],b=B.comp[id][n];if(!a||(b.dernier||0)>(a.dernier||0))A.comp[id][n]=b;}}
@@ -317,6 +321,7 @@ function fusionner(B){const A=S;const memeSeance=(x,y)=>Math.abs(x.d-y.d)<2000&&
   A.erreurs=A.erreurs||{};for(const k in B.erreurs){const a=A.erreurs[k],b=B.erreurs[k];if(!a||b.n>a.n)A.erreurs[k]=b;}
   A.missions=A.missions||{};for(const k in B.missions){const a=A.missions[k],b=B.missions[k];if(!a)A.missions[k]=b;else{a.et=Math.max(a.et,b.et);a.n=Math.max(a.n,b.n);}}
   const ex=A.explications||[];(B.explications||[]).forEach(b=>{if(!ex.some(a=>Math.abs(a.d-b.d)<2000))ex.push(b);});A.explications=ex.sort((x,y)=>x.d-y.d).slice(-200);
+  A.evals=A.evals||{};for(const id in (B.evals||{})){const L=A.evals[id]=A.evals[id]||[];B.evals[id].forEach(b=>{if(!L.some(x=>Math.abs(x.d-b.d)<2000))L.push(b);});L.sort((x,y)=>x.d-y.d);}
   if(!A.profil.prenom&&B.profil&&B.profil.prenom){A.profil.prenom=B.profil.prenom;A.profil.avatar=B.profil.avatar||A.profil.avatar;C.profil=A.profil;}
   sauver();return nouvelles.length;}
 const b64u=u8=>{let s="";for(let i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");};
@@ -378,8 +383,8 @@ const ficheDe=id=>FX[id]||null;
 const ficheGrand=()=>S.reglages.ficheGrand===undefined?!!S.reglages.grand:!!S.reglages.ficheGrand;
 function fichesTrio(c){return [c,ficheDe(c.id),matDe(c.m)];}
 /* fabrique le fichier puis le remet : feuille de partage sur iPhone/iPad, téléchargement sur ordinateur */
-async function produire(btn,liste,fmt,titre){if(btn.disabled)return;const lib=btn.innerHTML;btn.disabled=true;btn.innerHTML=fmt==="pdf"?"⏳ Préparation du PDF…":"⏳ Préparation du fichier Word…";
-  try{const o={grand:ficheGrand(),titre};const blob=fmt==="pdf"?await F.pdf(liste,o):F.docx(liste,o);const nom=F.nomFichier(liste.length>1?"Toutes les fiches - "+titre:liste[0][0].titre,fmt==="pdf"?"pdf":"docx");
+async function produire(btn,liste,fmt,titre,carte){if(btn.disabled)return;const lib=btn.innerHTML;btn.disabled=true;btn.innerHTML=fmt==="pdf"?"⏳ Préparation du PDF…":"⏳ Préparation du fichier Word…";
+  try{const o={grand:ficheGrand(),titre};if(carte||S.reglages.ficheCarte!==false)liste=await avecCartes(liste,btn);btn.innerHTML=fmt==="pdf"?"⏳ Préparation du PDF…":"⏳ Préparation du fichier Word…";const blob=fmt==="pdf"?await F.pdf(liste,o):F.docx(liste,o);const nom=F.nomFichier(liste.length>1?"Toutes les fiches - "+titre:liste[0][0].titre,fmt==="pdf"?"pdf":"docx");
     const r=await F.livrer(blob,nom);
     if(r==="geste"){btn.innerHTML="📤 Toucher pour enregistrer le fichier";btn.disabled=false;btn.onclick=()=>{F.partagerMaintenant(blob,nom);btn.innerHTML=lib;btn.onclick=null;};return;}
     if(r==="telecharge")toast("Fichier enregistré dans Téléchargements.");}
@@ -388,10 +393,13 @@ async function produire(btn,liste,fmt,titre){if(btn.disabled)return;const lib=bt
 function fiche(id){const c=parId(id),f=c&&ficheDe(id);if(!f)return aller(c?"#/c/"+id:"#/");cadre("Fiche · "+c.titre,true);const M=matDe(c.m);
   main.innerHTML=`<div class="fiche-zone${ficheGrand()?" fiche-grande":""}">${F.vue(c,f,M)}</div>
 <div class="carte fiche-actions"><div class="interrupteur"><label for="fg" style="margin:0">Grands caractères</label><input type="checkbox" id="fg" ${ficheGrand()?"checked":""}></div>
+<div class="interrupteur"><label for="fk" style="margin:0">Ajouter la carte mentale (page 2)</label><input type="checkbox" id="fk" ${S.reglages.ficheCarte!==false?"checked":""}></div>
 <div class="grille2"><button class="gros-btn primaire" id="fpdf">📄 PDF</button><button class="gros-btn secondaire" id="fdoc">📝 Word</button></div>
 <div class="grille2"><button class="gros-btn secondaire" id="flire">🔊 Écouter</button><button class="gros-btn secondaire" id="fimp">🖨️ Imprimer</button></div>
 <p class="petit">${typo("La fiche tient sur une page. Le fichier est fabriqué sur l'appareil, même sans connexion.")}</p>
+${carteDe(c.id)?`<p><button class="gros-btn secondaire" data-go="#/carte/${c.id}">🧠 Voir la carte mentale</button></p>`:""}
 <p><button class="lien-btn" data-go="#/c/${c.id}">← Revoir la leçon</button> · <button class="lien-btn" data-go="#/fiches/${c.m}">Toutes les fiches ${typo(M.nom)}</button></p></div>`;
+  $("#fk").onchange=e=>{S.reglages.ficheCarte=e.target.checked;sauver();};
   $("#fg").onchange=e=>{S.reglages.ficheGrand=e.target.checked;sauver();main.querySelector(".fiche-zone").classList.toggle("fiche-grande",e.target.checked);};
   $("#fpdf").onclick=e=>produire(e.currentTarget,[fichesTrio(c)],"pdf");
   $("#fdoc").onclick=e=>produire(e.currentTarget,[fichesTrio(c)],"docx");
@@ -402,15 +410,332 @@ function fichesMat(m){const M=matDe(m),doms=[...new Set(M.L().map(c=>c.dom))],L=
   for(const c of L){if(c.dom!==dom){dom=c.dom;h+=`<div class="dom">${typo(dom)}</div>`;}h+=`<button class="ligne-comp" data-go="#/fiche/${c.id}"><span class="emo" aria-hidden="true">${c.icone}</span><span class="txt"><b>${typo(c.titre)}</b><small>Fiche de révision</small></span><span class="fl" aria-hidden="true">›</span></button>`;}
   main.innerHTML=`<div class="carte fiche-actions"><p style="margin-top:0"><b>${typo("Toutes les fiches "+M.nom)}</b> <span class="petit">(${L.length} fiches, une par page, avec sommaire)</span></p>
 <div class="interrupteur"><label for="fg" style="margin:0">Grands caractères</label><input type="checkbox" id="fg" ${ficheGrand()?"checked":""}></div>
-<div class="grille2"><button class="gros-btn primaire" id="tpdf">📄 Tout en PDF</button><button class="gros-btn secondaire" id="tdoc">📝 Tout en Word</button></div></div>`+h;
+<div class="interrupteur"><label for="fk" style="margin:0">Ajouter les cartes mentales</label><input type="checkbox" id="fk" ${S.reglages.ficheCarte!==false?"checked":""}></div>
+<div class="grille2"><button class="gros-btn primaire" id="tpdf">📄 Tout en PDF</button><button class="gros-btn secondaire" id="tdoc">📝 Tout en Word</button></div>
+<p><button class="gros-btn secondaire" data-go="#/cartes/${M.k}">🧠 Carte mentale de la matière</button></p></div>`+h;
+  $("#fk").onchange=e=>{S.reglages.ficheCarte=e.target.checked;sauver();};
   $("#fg").onchange=e=>{S.reglages.ficheGrand=e.target.checked;sauver();};
   const liste=()=>L.map(fichesTrio);
   $("#tpdf").onclick=e=>produire(e.currentTarget,liste(),"pdf",M.nom);
   $("#tdoc").onclick=e=>produire(e.currentTarget,liste(),"docx",M.nom);
   F.preparerPDF().catch(()=>{});}
 
+/* ───────── cartes mentales ───────── */
+const K=window.CARTES,KX=C.cartes||{};
+const carteDe=id=>KX[id]||null;
+const titreDe=id=>{const c=parId(id);return c?c.titre:null;};
+const colonne=()=>({dispo:"colonne",largeur:Math.round(Math.max(360,Math.min(720,innerWidth*1.1)))});
+const dispoEcran=()=>innerWidth<1000?colonne():{};
+async function cartePour(c){const k=carteDe(c.id);if(!k)return null;const svg=K.svgLecon(k,titreDe,{police:"Helvetica, Arial, sans-serif",dispo:"colonne",largeur:640});const p=await K.png(svg,1.7);
+  let s="";for(let i=0;i<p.data.length;i+=0x8000)s+=String.fromCharCode.apply(null,p.data.subarray(i,i+0x8000));p.url="data:image/png;base64,"+btoa(s);return p;}
+async function avecCartes(liste,btn){if(S.reglages.ficheCarte===false)return liste;const out=[];let n=0;for(const e of liste){if(btn&&liste.length>3)btn.innerHTML="⏳ Cartes mentales "+(++n)+" / "+liste.length;let p=null;try{p=await cartePour(e[0]);}catch(err){}out.push(p?e.concat([p]):e);}return out;}
+function visionneuseHTML(svg,legende){return `<div class="carte-mentale" tabindex="0" aria-label="${legende}">${svg}</div>
+<div class="carte-outils"><button class="icone-btn" data-z="moins" aria-label="Dézoomer">−</button><button class="icone-btn" data-z="ajuster" aria-label="Taille de lecture">◎</button><button class="icone-btn" data-z="tout" aria-label="Voir toute la carte">⤢</button><button class="icone-btn" data-z="plus" aria-label="Zoomer">+</button></div>
+<p class="petit carte-aide">${typo("Glisse pour te déplacer, pince ou utilise + et − pour zoomer. Touche une notion reliée pour ouvrir sa carte.")}</p>`;}
+function brancherVision(){const z=main.querySelector(".carte-mentale");if(z.querySelector("svg").getAttribute("viewBox").split(" ")[2]<=760){/* téléphone : carte en colonne, à la largeur de l'écran ; on fait défiler la page, le pincement natif zoome */z.classList.add("carte-colonne");main.querySelector(".carte-outils").hidden=true;main.querySelector(".carte-aide").textContent="Fais défiler la carte. Touche une notion reliée pour ouvrir sa carte.";const sv=z.querySelector("svg");sv.removeAttribute("width");sv.removeAttribute("height");}else{const v=K.visionneuse(z);main.querySelectorAll("[data-z]").forEach(b=>b.onclick=()=>v[b.dataset.z]());}
+  z.querySelectorAll(".carte-lien").forEach(g=>{g.addEventListener("click",()=>aller(g.dataset.go));g.addEventListener("keydown",e=>{if(e.key==="Enter")aller(g.dataset.go);});});}
+function carteLecon(id){const c=parId(id),k=carteDe(id);if(!k)return aller(c?"#/c/"+id:"#/");const M=matDe(c.m);cadre("Carte · "+c.titre,true);
+  main.innerHTML=visionneuseHTML(K.svgLecon(k,titreDe,colonne()),"Carte mentale : "+c.titre)+`<div class="carte fiche-actions"><div class="grille2"><button class="gros-btn primaire" id="kpdf">📄 PDF</button><button class="gros-btn secondaire" id="kdoc">📝 Word</button></div>
+<p class="petit">${typo("Le fichier contient la fiche puis la carte mentale.")}</p>
+<p><button class="lien-btn" data-go="#/fiche/${c.id}">← Ma fiche</button> · <button class="lien-btn" data-go="#/c/${c.id}">La leçon</button> · <button class="lien-btn" data-go="#/cartes/${c.m}">Carte de toute la matière ${typo(M.nom)}</button></p></div>`;
+  brancherVision();const f=ficheDe(id);
+  $("#kpdf").onclick=e=>produire(e.currentTarget,[fichesTrio(c)],"pdf",null,true);$("#kdoc").onclick=e=>produire(e.currentTarget,[fichesTrio(c)],"docx",null,true);if(f)F.preparerPDF().catch(()=>{});}
+function carteMatiere(m){const M=matDe(m);const doms=[...new Set(M.L().map(c=>c.dom))];const L=M.L().slice().sort((x,y)=>doms.indexOf(x.dom)-doms.indexOf(y.dom)).map(c=>Object.assign({m:M.k},c));cadre("Carte · "+M.nom,true);
+  const svg=K.svgMatiere(M.nom,L,KX,dispoEcran());
+  main.innerHTML=visionneuseHTML(svg,"Carte mentale de "+M.nom)+`<div class="carte"><p class="petit" style="margin:0">${typo("Chaque branche est un thème du programme. Les pointillés relient deux leçons qui s'appuient l'une sur l'autre. Touche une leçon pour ouvrir sa carte.")}</p>
+<div class="grille2" style="margin-top:10px"><button class="gros-btn secondaire" id="kpng">🖼️ Enregistrer l'image</button><button class="gros-btn secondaire" data-go="#/fiches/${M.k}">📄 Les fiches</button></div></div>`;
+  brancherVision();
+  $("#kpng").onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{const p=await K.png(K.svgMatiere(M.nom,L,KX,{}),1.5);await F.livrer(new Blob([p.data],{type:"image/png"}),F.nomFichier("Carte mentale "+M.nom,"png").replace(/^Fiche - /,""));}catch(err){toast("L'image n'a pas pu être préparée.");}b.disabled=false;};}
+/* ───────── évaluations ─────────
+   📘 Évaluations de l'outil : un contrôle type par leçon (sujets A et B), tiré des exercices relus de la leçon ;
+      publiques, identiques pour tous, exportables (sujet vierge et corrigé).
+   📷 Mes évaluations de classe : contrôles photographiés, lus sur l'appareil (OCR), gardés SEULEMENT ici.
+   Tout passage est chronométré (durée totale et par question) ; résultats dans le bilan et la synchronisation. */
+const EV={
+  outil:{emo:"📘",nom:"Évaluations de l'outil",court:"Évaluation de l'outil",badge:"Outil · pour tous",coul:"#2563EB",fond:"#E8F0FE"},
+  classe:{emo:"📷",nom:"Mes évaluations de classe",court:"Évaluation de classe",badge:"Privée · sur cet appareil",coul:"#B45309",fond:"#FDF0E1"},
+  enfant:CLE.startsWith("cire")};
+const CLE_CLASSE=CLE+"-classe";
+S.evals=S.evals||{};
+const badgeEv=t=>`<span class="ev-badge ev-${t}">${EV[t].emo} ${EV[t].badge}</span>`;
+/* hasard reproductible : un même sujet est toujours identique */
+const graine=s=>{let h=2166136261;for(const ch of s)h=Math.imul(h^ch.charCodeAt(0),16777619);return ()=>{h+=0x6D2B79F5;let t=h;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296;};};
+const melG=(a,r)=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+const PLAN=EV.enfant?{1:2,2:2,3:2}:{1:3,2:3,3:2};
+const POIDS={1:2,2:2.5,3:3},MINUTES=EV.enfant?{1:2,2:3,3:4}:{1:1.5,2:2.5,3:4};
+function bareme(qs){const tot=qs.reduce((t,q)=>t+POIDS[q.et],0);let reste=20;qs.forEach((q,i)=>{q.pts=i===qs.length-1?reste:Math.round(20*POIDS[q.et]/tot*2)/2;reste-=q.pts;});return qs;}
+/* sujet A ou B d'une leçon ; null si la leçon n'a pas assez d'exercices pour un sujet B distinct */
+function controle(c,suj){const r=graine(c.id+"|"+suj);let qs=[];
+  if(c.ex&&c.ex.length){const parEt={1:[],2:[],3:[]};c.ex.forEach((e,k)=>parEt[e[0]].push(k));
+    const pris=new Set();const tirer=(et,n,exclure)=>{let pool=melG(parEt[et],r).filter(k=>!exclure.has(k)&&!pris.has(k));if(pool.length<n){const v=melG(parEt[et===3?2:et+1].concat(parEt[et===1?2:et-1]),r).filter(k=>!exclure.has(k)&&!pris.has(k));pool=pool.concat(v);}return pool.slice(0,n);};
+    let exA=new Set();if(suj==="B"){const A=controle(c,"A");exA=new Set(A.qs.map(q=>q.k));}
+    for(const et of [1,2,3]){for(const k of tirer(et,PLAN[et],exA)){pris.add(k);const e=c.ex[k];qs.push({k,type:"choix",q:e[1],rep:e[2],choix:melG([e[2],...e[3]],r),expl:e[4],et:e[0],en:e[5]&&e[5].en});}}
+    const voulu=PLAN[1]+PLAN[2]+PLAN[3];if(suj==="B"&&qs.length<voulu)return null;}
+  else if(c.jeux&&C.jeuxMaths){const mr=Math.random;Math.random=r;try{const vus=new Set();if(suj==="B"){controle(c,"A").qs.forEach(q=>vus.add(q.q));}
+      const dejaA=vus.size;let rep=0;for(const et of [1,2,3])for(let i=0;i<PLAN[et];i++){let q,n=0;do{q=C.jeuxMaths[c.jeux[Math.floor(r()*c.jeux.length)]](et);n++;}while(n<12&&vus.has(q.q));if(vus.has(q.q))rep++;vus.add(q.q);q.et=et;qs.push(q);}
+      if(suj==="B"&&dejaA&&rep>1)return null;}finally{Math.random=mr;}}
+  if(!qs.length)return null;qs.sort((a,b)=>a.et-b.et);qs.forEach(q=>q.comp=c.id);bareme(qs);
+  const min=Math.ceil(qs.reduce((t,q)=>t+MINUTES[q.et],0)/5)*5;
+  return {id:"o:"+c.id+":"+suj,type:"outil",titre:c.titre,sujet:suj,comp:[c.id],m:c.m,qs,min};}
+const sujets=c=>["A","B"].map(s=>controle(c,s)).filter(Boolean);
+/* évaluations de classe (photos) : stockées à part, jamais envoyées */
+const lireClasse=()=>{try{return JSON.parse(localStorage.getItem(CLE_CLASSE)||"[]");}catch(e){return [];}};
+const ecrireClasse=L=>{try{localStorage.setItem(CLE_CLASSE,JSON.stringify(L));return true;}catch(e){toast("Mémoire pleine : retire une figure ou une ancienne évaluation.");return false;}};
+const evParId=id=>{if(id.startsWith("o:")){const [,cid,s]=id.split(":");const c=parId(cid);return c?controle(c,s):null;}const x=lireClasse().find(e=>e.id===id);return x?Object.assign({type:"classe"},x):null;};
+const essais=id=>S.evals[id]||[];
+const fmtDur=s=>s<60?s+" s":Math.floor(s/60)+" min"+(s%60?" "+String(s%60).padStart(2,"0"):"");
+const note20=a=>Math.round(a.pts/a.sur*200)/10;
+
+/* ── graphique : note sur 20 et durée, essai après essai ── */
+function graphe(points,o){o=o||{};if(!points.length)return `<p class="vide-msg">${typo("Pas encore d'essai : le graphique apparaîtra après le premier passage.")}</p>`;
+  const W=320,H=150,g=34,d=30,h=H-34,n=points.length,X=i=>g+(n===1?(W-g-d)/2:i*(W-g-d)/(n-1));
+  const dMax=Math.max(60,...points.map(p=>p.dur));const Yn=v=>14+h*(1-v/20),Yd=v=>14+h*(1-v/dMax);
+  let s=`<svg viewBox="0 0 ${W} ${H}" class="ev-graphe" role="img" aria-label="${esc(o.label||"Évolution de la note et de la durée")}">`;
+  for(const v of [0,10,20])s+=`<line x1="${g}" x2="${W-d}" y1="${Yn(v)}" y2="${Yn(v)}" stroke="#E3E5EE"/><text x="${g-5}" y="${Yn(v)+4}" font-size="10" text-anchor="end" fill="#2563EB">${v}</text>`;
+  s+=`<text x="${W-d+5}" y="${Yd(dMax)+4}" font-size="10" fill="#B45309">${Math.round(dMax/60)||"<1"} min</text><text x="${W-d+5}" y="${Yd(0)+4}" font-size="10" fill="#B45309">0</text>`;
+  const bw=Math.min(16,(W-g-d)/n*.5);points.forEach((p,i)=>{s+=`<rect x="${X(i)-bw/2}" y="${Yd(p.dur)}" width="${bw}" height="${Yd(0)-Yd(p.dur)}" rx="3" fill="#F6D9B4"/>`;});
+  s+=`<polyline points="${points.map((p,i)=>X(i)+","+Yn(p.note)).join(" ")}" fill="none" stroke="#2563EB" stroke-width="2.5" stroke-linejoin="round"/>`;
+  points.forEach((p,i)=>{s+=`<circle cx="${X(i)}" cy="${Yn(p.note)}" r="4" fill="${p.type==="classe"?"#B45309":"#2563EB"}" stroke="#fff" stroke-width="1.5"/>`;if(n<=8||i===0||i===n-1)s+=`<text x="${X(i)}" y="${H-4}" font-size="9" text-anchor="middle" fill="#5B6272">${new Date(p.d).toLocaleDateString("fr-FR",{day:"numeric",month:"numeric"})}</text>`;});
+  s+=`</svg><p class="ev-legende"><span style="color:#2563EB">● note sur 20</span> · <span style="color:#B45309">▮ durée</span>${o.mix?` · <span style="color:#B45309">●</span> point orange : évaluation de classe`:""}</p>`;return s;}
+const pointsDe=(id,type)=>essais(id).map(a=>({d:a.d,note:note20(a),dur:a.dur,type}));
+/* par compétence : chaque essai d'une évaluation qui touche la compétence (questions de cette compétence seulement) */
+function pointsComp(cid){const out=[];for(const id in S.evals){const t=id.startsWith("o:")?"outil":"classe";for(const a of S.evals[id]){let pts=0,sur=0,dur=0;(a.q||[]).forEach(x=>{if(x.c===cid){pts+=x.p;sur+=x.s;dur+=x.t;}});if(sur)out.push({d:a.d,note:Math.round(pts/sur*200)/10,dur,type:t});}}return out.sort((a,b)=>a.d-b.d);}
+
+/* ── listes ── */
+function evals(onglet,filtre){onglet=onglet||"outil";cadre("Évaluations",true);const mats=MAT.filter(m=>m.L().length);
+  const tabs=`<div class="ev-onglets" role="tablist">${["outil","classe"].map(t=>`<button role="tab" aria-selected="${t===onglet}" class="ev-onglet ev-${t}${t===onglet?" actif":""}" data-go="#/evals/${t}">${EV[t].emo} ${EV[t].nom}</button>`).join("")}</div>`;
+  const filt=`<label class="petit" for="evf">Matière</label><select id="evf"><option value="">Toutes</option>${mats.map(m=>`<option value="${m.k}"${filtre===m.k?" selected":""}>${esc(m.nom)}</option>`).join("")}</select>`;
+  let h="";
+  if(onglet==="outil"){h+=`<div class="carte ev-intro ev-outil">${badgeEv("outil")}<p>${typo("Un contrôle type par leçon, comme en classe : questions de difficulté croissante, barème sur 20, durée conseillée, corrigé détaillé. Sujet vierge et corrigé en PDF ou Word.")}</p>${filt}</div>`;
+    for(const M of mats.filter(m=>!filtre||m.k===filtre)){const doms=[...new Set(M.L().map(c=>c.dom))];h+=`<h3 class="ev-mat">${M.emo} ${typo(M.nom)}</h3>`;let dom="";
+      for(const c of M.L().slice().sort((x,y)=>doms.indexOf(x.dom)-doms.indexOf(y.dom))){if(c.dom!==dom&&c.dom){dom=c.dom;h+=`<div class="dom">${typo(dom)}</div>`;}const ss=["A","B"].filter(s=>s==="A"||controle(c,s));
+        h+=`<div class="ev-ligne ev-outil"><span class="emo" aria-hidden="true">${c.icone||"📘"}</span><span class="txt"><b>${typo(c.titre)}</b><small>${ss.map(s=>{const a=essais("o:"+c.id+":"+s);return `Sujet ${s}${a.length?" · "+note20(a[a.length-1])+"/20":""}`;}).join(" · ")}</small></span><span class="ev-btns">${ss.map(s=>`<button class="ev-mini" data-go="#/eval/o:${c.id}:${s}" aria-label="Sujet ${s} : ${esc(c.titre)}">${s}</button>`).join("")}</span></div>`;}}}
+  else{const L=lireClasse().filter(e=>!filtre||e.m===filtre).sort((a,b)=>b.cree-a.cree);
+    h+=`<div class="carte ev-intro ev-classe">${badgeEv("classe")}<p>${typo("Photographie un contrôle de classe : l'application lit l'énoncé imprimé, écarte l'écriture à la main et les annotations, et en fait une évaluation vierge à refaire. 🔒 Elle reste uniquement sur cet appareil : jamais envoyée, jamais publiée.")}</p>
+<p><button class="gros-btn photo" data-go="#/scan">📷 Scanner une évaluation</button></p>${filt}</div>`;
+    h+=L.length?L.map(e=>{const a=essais(e.id);return `<button class="ev-ligne ev-classe" data-go="#/eval/${e.id}"><span class="emo" aria-hidden="true">📷</span><span class="txt"><b>${esc(e.titre)}</b><small>${esc(matDe(e.m).nom)} · ${e.qs.length} question${e.qs.length>1?"s":""}${a.length?" · dernier essai "+note20(a[a.length-1])+"/20":""}</small></span><span class="fl" aria-hidden="true">›</span></button>`;}).join(""):`<p class="vide-msg">${typo("Aucune évaluation de classe pour l'instant.")}</p>`;}
+  main.innerHTML=tabs+h;const f=$("#evf");if(f)f.onchange=()=>aller("#/evals/"+onglet+(f.value?"/"+f.value:""));}
+
+/* ── fiche d'une évaluation ── */
+function evalAccueil(id){const E=evParId(id);if(!E)return aller("#/evals");const T=EV[E.type];cadre((E.type==="outil"?"Contrôle":"Évaluation")+" · "+E.titre,true);const a=essais(id);
+  const sur=E.qs.reduce((t,q)=>t+q.pts,0);const mins=E.min||Math.max(5,Math.ceil(E.qs.length*2.5/5)*5);
+  main.innerHTML=`<div class="carte ev-tete ev-${E.type}">${badgeEv(E.type)}<h2>${typo(E.titre)}${E.sujet?` <span class="petit">· sujet ${E.sujet}</span>`:""}</h2>
+<p>${E.qs.length} questions · barème sur ${sur===20?"20":sur+" (ramené sur 20)"} · durée conseillée ${mins} min</p>
+<div class="interrupteur"><label for="chr" style="margin:0">⏱️ Mode chronométré (${mins} min)</label><input type="checkbox" id="chr" ${S.reglages.evChrono!==false?"checked":""}></div>
+<p class="petit">${typo(E.type==="outil"?"Pas de correction pendant l'épreuve : tu peux revenir sur une question. Le corrigé détaillé s'affiche quand tu rends ta copie. La durée de chaque question est notée.":"Réponds sur une feuille, comme en classe. Quand tu rends ta copie, tu compares avec la correction et tu notes chaque question : juste, partiel ou faux.")}</p>
+<p><button class="gros-btn primaire" id="go">✍️ Commencer</button></p>
+${E.type==="outil"?`<div class="grille2"><button class="gros-btn secondaire" id="spdf">📄 Sujet PDF</button><button class="gros-btn secondaire" id="sdoc">📝 Sujet Word</button></div><div class="grille2"><button class="gros-btn secondaire" id="cpdf">✅ Corrigé PDF</button><button class="gros-btn secondaire" id="cdoc">✅ Corrigé Word</button></div>`:
+`<div class="grille2"><button class="gros-btn secondaire" data-go="#/scanedit/${E.id}">✏️ Modifier, correction</button><button class="gros-btn secondaire" id="spdf">📄 Sujet PDF</button></div>`}</div>
+<div class="carte"><h3>📈 Mes essais</h3>${graphe(pointsDe(id,E.type))}${a.length?`<ul class="ev-essais">${a.slice().reverse().slice(0,8).map(x=>`<li><b>${note20(x)}/20</b> · ${fmtDur(x.dur)}${x.chrono?" ⏱️":""} · ${new Date(x.d).toLocaleDateString("fr-FR")}</li>`).join("")}</ul>`:""}</div>
+${E.type==="outil"?`<p><button class="lien-btn" data-go="#/c/${E.comp[0]}">← La leçon</button> · <button class="lien-btn" data-go="#/evals/outil">Toutes les évaluations</button></p>`:`<p><button class="lien-btn" data-go="#/evals/classe">← Mes évaluations de classe</button> · <button class="lien-btn" id="suppr" style="color:var(--ko)">Supprimer</button></p>`}`;
+  $("#chr").onchange=e=>{S.reglages.evChrono=e.target.checked;sauver();};
+  $("#go").onclick=()=>passer(E,$("#chr").checked?mins:0);
+  const ex=(b,f,c)=>{if(b)b.onclick=e=>exporterEval(e.currentTarget,E,f,c);};ex($("#spdf"),"pdf",false);ex($("#sdoc"),"docx",false);ex($("#cpdf"),"pdf",true);ex($("#cdoc"),"docx",true);
+  if($("#suppr"))$("#suppr").onclick=()=>{if(confirm("Supprimer cette évaluation de classe de cet appareil ? Ses résultats restent dans l'historique.")){ecrireClasse(lireClasse().filter(x=>x.id!==id));aller("#/evals/classe");}};
+  if(F.preparerPDF)F.preparerPDF().catch(()=>{});}
+
+/* ── passer l'épreuve ── */
+function passer(E,minutes){const n=E.qs.length,rep=new Array(n).fill(null),tps=new Array(n).fill(0);let i=0,tDeb=Date.now(),t0=Date.now(),fini=false;const fin=minutes?t0+minutes*60e3:0;
+  const compter=()=>{tps[i]+=Date.now()-tDeb;tDeb=Date.now();};
+  const tic=()=>{const el=$("#evchr");if(!el)return clearInterval(window._chr);const s=fin?Math.max(0,Math.round((fin-Date.now())/1000)):Math.round((Date.now()-t0)/1000);el.textContent=(fin?"⏱️ reste ":"⏱️ ")+Math.floor(s/60)+":"+String(s%60).padStart(2,"0");el.classList.toggle("urgent",!!fin&&s<=60);if(fin&&s<=0){clearInterval(window._chr);toast("Temps écoulé : la copie est rendue.");rendre1();}};
+  const aff=()=>{const q=E.qs[i];cadre((E.type==="outil"?"Contrôle":"Évaluation")+" · "+E.titre,true);
+    main.innerHTML=`<div class="ev-barre ev-${E.type}"><span>${EV[E.type].emo} ${i+1} / ${n}</span><span id="evchr" class="ev-chrono" aria-live="off"></span><span>${q.pts} pt${q.pts>1?"s":""}</span></div>
+<div class="ev-points">${E.qs.map((x,k)=>`<button class="ev-pt${k===i?" ici":""}${rep[k]!==null?" fait":""}" data-q="${k}" aria-label="Question ${k+1}${rep[k]!==null?", répondue":""}">${k+1}</button>`).join("")}</div>
+<div class="carte"><div class="question">${E.type==="outil"?typo(q.q):esc(q.t).replace(/\n/g,"<br>")}</div>${q.fig?`<img class="ev-fig" src="${q.fig}" alt="Figure de la question ${i+1}">`:""}
+${E.type==="classe"?`<p class="petit">${typo("Réponds sur ta feuille. Passe à la suite quand tu as fini.")}</p><textarea id="brouillon" rows="3" placeholder="Brouillon (facultatif, reste sur l'appareil)">${esc(rep[i]||"")}</textarea>`:
+q.type==="choix"?`<div class="choix" id="ch">${q.choix.map(x=>`<button data-v="${esc(x)}" class="${rep[i]!==null&&norm(rep[i])===norm(x)?"choisi":""}" aria-pressed="${rep[i]!==null&&norm(rep[i])===norm(x)}">${typo(esc(x))}</button>`).join("")}</div>`:
+`<div class="saisie"><input id="sx" class="ev-saisie" inputmode="decimal" autocomplete="off" value="${esc(rep[i]||"")}" aria-label="Ta réponse">${q.unite?`<span class="unite">${esc(q.unite)}</span>`:""}</div>`}</div>
+<div class="grille2"><button class="gros-btn secondaire" id="prec" ${i?"":"disabled"}>← Précédente</button>${i<n-1?`<button class="gros-btn primaire" id="suiv">Suivante →</button>`:`<button class="gros-btn primaire" id="rendre">📥 Rendre ma copie</button>`}</div>
+${i<n-1?`<p style="text-align:center"><button class="lien-btn" id="rendre">Rendre ma copie maintenant</button></p>`:""}`;
+    tic();clearInterval(window._chr);window._chr=setInterval(tic,1000);
+    const garder=()=>{if($("#sx"))rep[i]=$("#sx").value.trim()||null;if($("#brouillon"))rep[i]=$("#brouillon").value;};
+    const aller2=k=>{garder();compter();i=k;aff();};
+    if($("#ch"))$("#ch").onclick=e=>{const b=e.target.closest("button");if(!b)return;rep[i]=b.dataset.v;[...$("#ch").children].forEach(x=>{x.classList.toggle("choisi",x===b);x.setAttribute("aria-pressed",x===b);});};
+    if($("#sx"))$("#sx").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();($("#suiv")||$("#rendre")).click();}};
+    main.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>aller2(+b.dataset.q));
+    $("#prec").onclick=()=>aller2(i-1);if($("#suiv"))$("#suiv").onclick=()=>aller2(i+1);
+    main.querySelectorAll("#rendre").forEach(b=>b.onclick=()=>{garder();const vide=E.type==="outil"?rep.filter(x=>x===null).length:0;if(vide&&!confirm(`${vide} question${vide>1?"s":""} sans réponse. Rendre quand même ?`))return;rendre1();});};
+  const rendre1=()=>{if(fini)return;fini=true;if($("#sx"))rep[i]=$("#sx").value.trim()||null;compter();clearInterval(window._chr);const dur=Math.round((Date.now()-t0)/1000);
+    if(E.type==="outil")corriger(E,rep,tps,dur,!!minutes);else autoEval(E,rep,tps,dur,!!minutes);};
+  window.addEventListener("hashchange",()=>{clearInterval(window._chr);fini=true;},{once:true});aff();}
+function enregistrerEssai(E,etats,tps,dur,chrono){const q=E.qs.map((x,k)=>({c:x.comp||(E.comp||[])[0]||"",s:x.pts,p:etats[k]===2?x.pts:etats[k]===1?x.pts/2:0,t:Math.round(tps[k]/1000),e:etats[k]}));
+  const a={d:Date.now(),dur,chrono,pts:q.reduce((t,x)=>t+x.p,0),sur:q.reduce((t,x)=>t+x.s,0),q};(S.evals[E.id]=S.evals[E.id]||[]).push(a);S.evals[E.id]=S.evals[E.id].slice(-50);
+  const bons=etats.filter(x=>x===2).length;const gain=bons*10;S.xp+=gain;marquerJour();S.sessions.push({d:a.d,t:(E.type==="outil"?"📘 Contrôle · ":"📷 Évaluation · ")+E.titre,bons,nb:E.qs.length,dur,g:gain});S.sessions=S.sessions.slice(-500);
+  if(E.type==="outil")enregistrer(E.qs.map((x,k)=>({comp:x.comp,et:x.et,ok:etats[k]===2})),null);sauver();majXP();return a;}
+function corriger(E,rep,tps,dur,chrono){const et=E.qs.map((q,k)=>rep[k]!==null&&norm(rep[k])===norm(q.rep)?2:0);const a=enregistrerEssai(E,et,tps,dur,chrono);const n20=note20(a);son(n20>=10?"fin":"ko");if(n20>=16)confettis();
+  main.innerHTML=`<div class="carte ev-tete ev-outil" style="text-align:center">${badgeEv("outil")}<p class="score">${n20} / 20</p><p class="petit">${fmtDur(dur)}${chrono?" · mode chronométré":""} · ${et.filter(x=>x===2).length} réponse${et.filter(x=>x===2).length>1?"s":""} juste${et.filter(x=>x===2).length>1?"s":""} sur ${E.qs.length}</p></div>
+<h3>${typo("Corrigé détaillé")}</h3>${E.qs.map((q,k)=>`<div class="carte ev-corr ${et[k]?"bon":"faux"}"><p class="petit"><b>Question ${k+1}</b> · ${et[k]?q.pts:0} / ${q.pts} pt · ${fmtDur(Math.round(tps[k]/1000))}</p><div class="question">${typo(q.q)}</div>
+<p>${et[k]?"✅":"❌"} Ta réponse : <b>${rep[k]===null?"aucune":typo(esc(rep[k]))}</b>${et[k]?"":`<br>Bonne réponse : <b>${typo(esc(affRep(q)))}${q.unite?"\u00A0"+esc(q.unite):""}</b>`}</p><p class="ev-expl">${typo(q.expl||"")}</p></div>`).join("")}
+<div class="grille2"><button class="gros-btn primaire" data-go="#/eval/${E.id}">📈 Mes essais</button><button class="gros-btn secondaire" data-go="#/c/${E.comp[0]}">📖 La leçon</button></div>`;}
+function autoEval(E,rep,tps,dur,chrono){const et=new Array(E.qs.length).fill(null);
+  const aff=()=>{main.innerHTML=`<div class="carte ev-tete ev-classe">${badgeEv("classe")}<h2>${typo("Je corrige ma copie")}</h2><p class="petit">${fmtDur(dur)}${chrono?" · mode chronométré":""}. ${typo("Pour chaque question, compare avec la correction et choisis : juste, partiel (la moitié des points) ou faux.")}</p></div>
+${E.qs.map((q,k)=>`<div class="carte ev-corr"><p class="petit"><b>Question ${k+1}</b> · ${q.pts} pt${q.pts>1?"s":""} · ${fmtDur(Math.round(tps[k]/1000))}</p><div class="question">${esc(q.t).replace(/\n/g,"<br>")}</div>${q.fig?`<img class="ev-fig" src="${q.fig}" alt="">`:""}
+${rep[k]?`<p class="petit">Ton brouillon : ${esc(rep[k])}</p>`:""}${q.corr?`<div class="ev-expl"><b>Correction :</b> ${esc(q.corr).replace(/\n/g,"<br>")}</div>`:`<p class="petit">${typo("Pas de correction enregistrée : tu peux l'ajouter avec « Modifier, correction ».")}</p>`}
+<div class="ev-juge" role="group" aria-label="Question ${k+1}">${[[2,"✅ Juste"],[1,"◐ Partiel"],[0,"❌ Faux"]].map(([v,l])=>`<button data-k="${k}" data-v="${v}" class="${et[k]===v?"choisi":""}" aria-pressed="${et[k]===v}">${l}</button>`).join("")}</div></div>`).join("")}
+<p><button class="gros-btn primaire" id="valider">Enregistrer ma note</button></p>`;
+    main.querySelectorAll(".ev-juge button").forEach(b=>b.onclick=()=>{et[+b.dataset.k]=+b.dataset.v;const y=scrollY;aff();scrollTo(0,y);});
+    $("#valider").onclick=()=>{const m=et.filter(x=>x===null).length;if(m)return toast(`Il reste ${m} question${m>1?"s":""} à noter.`);const a=enregistrerEssai(E,et,tps,dur,chrono);son("fin");toast(`Note enregistrée : ${note20(a)}/20`);aller("#/eval/"+E.id);};};aff();}
+
+/* ── export : sujet vierge ou corrigé (PDF, Word) ── */
+const htmlRuns=h=>{const out=[];const st={b:0,i:0,sup:0,sub:0};String(h).replace(/<span class="frac"><i>([\s\S]*?)<\/i><i>([\s\S]*?)<\/i><\/span>/g,"$1/$2").replace(/<br\s*\/?>/gi,"\n").split(/(<\/?(?:b|strong|i|em|sup|sub)\b[^>]*>)/i).forEach(p=>{const m=p.match(/^<(\/?)(b|strong|i|em|sup|sub)\b/i);if(m){const k={strong:"b",em:"i"}[m[2].toLowerCase()]||m[2].toLowerCase();st[k]+=m[1]?-1:1;return;}
+  const t=p.replace(/<[^>]+>/g,"").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&amp;/g,"&").replace(/&nbsp;/g,"\u00A0");if(t)out.push({t,b:st.b>0,i:st.i>0,sup:st.sup>0,sub:st.sub>0});});return out;};
+const svgDe=h=>{const m=String(h).match(/<svg[\s\S]*?<\/svg>/i);return m?m[0]:null;};
+const sansSvg=h=>String(h).replace(/<svg[\s\S]*?<\/svg>/gi,"");
+async function imageSvg(svg){let s=svg;if(!/xmlns=/.test(s))s=s.replace("<svg",'<svg xmlns="http://www.w3.org/2000/svg"');const vb=(s.match(/viewBox="([^"]+)"/)||[])[1];const [,,w,h]=(vb||"0 0 200 120").split(/[\s,]+/).map(Number);const k=Math.max(1,320/w);
+  s=s.replace(/<svg([^>]*)>/,(m,a)=>`<svg${a.replace(/\s(width|height|class)="[^"]*"/g,"")} width="${Math.round(w*k)}" height="${Math.round(h*k)}" font-family="Helvetica, Arial, sans-serif">`);const p=await K.png(s,2);p.w=Math.round(w*k);p.h=Math.round(h*k);return p;}
+const enB64=u=>{let s="";for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s);};
+const dataVersU8=d=>{const s=atob(d.split(",")[1]);const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u;};
+const tailleImg=d=>new Promise(ok=>{const im=new Image();im.onload=()=>ok({w:im.naturalWidth,h:im.naturalHeight});im.onerror=()=>ok({w:400,h:300});im.src=d;});
+async function preparerExport(E){const L=[];for(const q of E.qs){const x={pts:q.pts,et:q.et};
+  if(E.type==="outil"){x.runs=htmlRuns(sansSvg(q.q));x.choix=q.type==="choix"?q.choix.map(c=>htmlRuns(c)):null;x.unite=q.unite||"";x.rep=htmlRuns(affRep(q)+(q.unite?"\u00A0"+q.unite:""));x.expl=htmlRuns(q.expl||"");const sv=svgDe(q.q);if(sv){try{const p=await imageSvg(sv);x.img={url:"data:image/png;base64,"+enB64(p.data),data:p.data,w:p.w,h:p.h,jpeg:false};}catch(e){}}}
+  else{x.runs=[{t:q.t}];x.choix=null;x.rep=null;x.expl=q.corr?[{t:q.corr}]:null;if(q.fig){const t=await tailleImg(q.fig);x.img={url:q.fig,data:dataVersU8(q.fig),w:t.w,h:t.h,jpeg:/^data:image\/jpe?g/.test(q.fig)};}}
+  L.push(x);}return L;}
+const LETTRES="abcdefgh";
+async function exporterEval(btn,E,fmt,corrige){if(btn.disabled)return;const lib=btn.innerHTML;btn.disabled=true;btn.innerHTML="⏳ Préparation…";
+  try{const L=await preparerExport(E);const sur=E.qs.reduce((t,q)=>t+q.pts,0);const titre=(E.type==="outil"?"Contrôle":"Évaluation")+" · "+E.titre.replace(/<[^>]+>/g,"")+(E.sujet?" · sujet "+E.sujet:"")+(corrige?" · corrigé":"");
+    const info=`${E.qs.length} questions · barème sur ${sur} · durée conseillée ${E.min||Math.max(5,Math.ceil(E.qs.length*2.5/5)*5)} min`;
+    const blob=fmt==="pdf"?await evalPDF(E,L,titre,info,corrige):evalDOCX(E,L,titre,info,corrige);
+    const nom=F.nomFichier(titre,fmt==="pdf"?"pdf":"docx").replace(/^Fiche - /,"");const r=await F.livrer(blob,nom);
+    if(r==="geste"){btn.innerHTML="📤 Toucher pour enregistrer le fichier";btn.disabled=false;btn.onclick=()=>{F.partagerMaintenant(blob,nom);btn.innerHTML=lib;btn.onclick=e=>exporterEval(e.currentTarget,E,fmt,corrige);};return;}
+    if(r==="telecharge")toast("Fichier enregistré dans Téléchargements.");}
+  catch(e){console.error(e);toast("Le fichier n'a pas pu être préparé. Réessaie.");}btn.disabled=false;btn.innerHTML=lib;}
+const pdfR=rs=>rs.map(r=>{const o={text:r.t};if(r.b)o.bold=true;if(r.i)o.italics=true;if(r.sup)o.sup=true;if(r.sub)o.sub=true;return o;});
+async function evalPDF(E,L,titre,info,corrige){const pm=await F.preparerPDF();const acc=EV[E.type].coul,c=[];
+  c.push({text:(E.type==="outil"?"📘 ".slice(2)+F.config.nomApp+" · évaluation de l'outil":"Évaluation de classe · document personnel").toUpperCase(),fontSize:8.5,color:acc,characterSpacing:.6});
+  c.push({text:titre,fontSize:18,bold:true,margin:[0,2,0,2]},{text:info,fontSize:10,color:"#5B6272",margin:[0,0,0,6]});
+  if(!corrige)c.push({columns:[{text:"Nom : ………………………………………",fontSize:10},{text:"Date : ……………………",fontSize:10},{text:"Note : ……… / 20",fontSize:10,alignment:"right"}],margin:[0,0,0,6]});
+  c.push({canvas:[{type:"line",x1:0,y1:0,x2:515,y2:0,lineWidth:1.2,lineColor:acc}],margin:[0,0,0,10]});
+  L.forEach((x,k)=>{const bloc=[{text:[{text:`Question ${k+1}`,bold:true,color:acc},{text:`   (${String(x.pts).replace(".",",")} pt${x.pts>1?"s":""})`,color:"#5B6272",fontSize:9.5}],margin:[0,0,0,3]},{text:pdfR(x.runs),margin:[0,0,0,4]}];
+    if(x.img)bloc.push({image:x.img.url,fit:[Math.min(300,x.img.w),Math.min(220,x.img.h)],margin:[0,2,0,6]});
+    if(x.choix)bloc.push({ul:x.choix.map((ch,j)=>({text:[{text:LETTRES[j]+") ",bold:true}].concat(pdfR(ch)),margin:[0,1,0,1]})),type:"none",margin:[6,0,0,4]});
+    if(corrige){if(x.rep)bloc.push({text:[{text:"Réponse : ",bold:true,color:"#15803D"}].concat(pdfR(x.rep)),margin:[0,2,0,2]});if(x.expl)bloc.push({text:[{text:"Explication : ",bold:true}].concat(pdfR(x.expl)),margin:[0,0,0,2],color:"#33384A"});}
+    else if(!x.choix)bloc.push({canvas:[0,1,2].map(j=>({type:"line",x1:0,y1:18+j*20,x2:515,y2:18+j*20,lineWidth:.5,lineColor:"#C9CCD6",dash:{length:2}})),margin:[0,0,0,4]});
+    else bloc.push({text:"Ma réponse : ……",fontSize:10,color:"#5B6272",margin:[0,0,0,2]});
+    c.push({stack:bloc,unbreakable:true,margin:[0,0,0,12]});});
+  const d={pageSize:"A4",pageMargins:[40,36,40,42],info:{title:titre,author:F.config.nomApp},defaultStyle:{font:"Fiche",fontSize:11,lineHeight:1.2,color:"#1B2333"},content:c,
+    footer:(p,n)=>({columns:[{text:E.type==="outil"?F.config.nomApp+" · évaluation de l'outil":"Document personnel · ne pas diffuser",color:"#8A8FA0"},{text:p+" / "+n,alignment:"right",color:"#8A8FA0"}],fontSize:8,margin:[40,14,40,0]})};
+  return new Promise((ok,ko)=>{try{pm.createPdf(d).getBlob(ok);}catch(e){ko(e);}});}
+function evalDOCX(E,L,titre,info,corrige){const X=s=>String(s).replace(/[&<>"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));const hx=E.type==="outil"?"2563EB":"B45309";
+  const R=(rs,o)=>rs.map(r=>`<w:r><w:rPr>${r.b||(o&&o.b)?"<w:b/>":""}${r.i?"<w:i/>":""}${o&&o.c?`<w:color w:val="${o.c}"/>`:""}${o&&o.sz?`<w:sz w:val="${o.sz}"/><w:szCs w:val="${o.sz}"/>`:""}${r.sup?'<w:vertAlign w:val="superscript"/>':r.sub?'<w:vertAlign w:val="subscript"/>':""}</w:rPr><w:t xml:space="preserve">${X(r.t)}</w:t></w:r>`).join("");
+  const P=(inner,pp)=>`<w:p><w:pPr>${pp||""}<w:spacing w:before="0" w:after="80"/></w:pPr>${inner}</w:p>`;const T=t=>[{t}];
+  let b=P(R(T((E.type==="outil"?F.config.nomApp+" · évaluation de l'outil":"Évaluation de classe · document personnel").toUpperCase()),{c:hx,sz:17}))+P(R(T(titre),{b:true,sz:36}))+P(R(T(info),{c:"5B6272",sz:20}));
+  if(!corrige)b+=P(R(T("Nom : ………………………………    Date : ……………    Note : ……… / 20"),{sz:21}));
+  const imgs=[];L.forEach((x,k)=>{b+=P(R(T(`Question ${k+1}`),{b:true,c:hx})+R(T(`   (${String(x.pts).replace(".",",")} pt${x.pts>1?"s":""})`),{c:"5B6272",sz:19}),"<w:keepNext/>")+P(R(x.runs),"<w:keepNext/>");
+    if(x.img){const n=imgs.length;imgs.push(x.img);const w=Math.min(300,x.img.w),h=w*x.img.h/x.img.w;b+=P(F.wImage("rIdI"+n,200+n,w,h,"Figure "+(k+1)));}
+    if(x.choix)x.choix.forEach((ch,j)=>{b+=P(R([{t:LETTRES[j]+") ",b:true}])+R(ch),'<w:ind w:left="360"/>');});
+    if(corrige){if(x.rep)b+=P(R(T("Réponse : "),{b:true,c:"15803D"})+R(x.rep));if(x.expl)b+=P(R(T("Explication : "),{b:true})+R(x.expl));}
+    else if(!x.choix)b+=[0,1,2].map(()=>P(R(T(" ")),'<w:pBdr><w:bottom w:val="dotted" w:sz="4" w:space="1" w:color="C9CCD6"/></w:pBdr>')).join("");
+    else b+=P(R(T("Ma réponse : ……"),{c:"5B6272"}));b+=P("");});
+  const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>${b}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="850" w:right="850" w:bottom="850" w:left="850" w:header="400" w:footer="400" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  const p=X(F.config.policeWord||"Arial");
+  return new Blob(F.zip([["[Content_Types].xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`],
+    ["_rels/.rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`],
+    ["word/_rels/document.xml.rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>${imgs.map((m,n)=>`<Relationship Id="rIdI${n}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/fig${n}.${m.jpeg?"jpeg":"png"}"/>`).join("")}</Relationships>`],
+    ["word/styles.xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="${p}" w:hAnsi="${p}" w:cs="${p}"/><w:color w:val="1B2333"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="fr-FR"/></w:rPr></w:rPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>`],
+    ...imgs.map((m,n)=>["word/media/fig"+n+"."+(m.jpeg?"jpeg":"png"),m.data]),["word/document.xml",doc]]),{type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});}
+
+/* ── scanner une évaluation de classe ── */
+let SCAN=null;
+function scan(){cadre("Scanner une évaluation",true);SCAN={photos:[],lignes:[]};
+  main.innerHTML=`<div class="carte ev-tete ev-classe">${badgeEv("classe")}<h2>${typo("📷 Scanner une évaluation")}</h2>
+<p>${typo("Photographie le contrôle à plat, bien éclairé, page par page. L'application lit le texte imprimé de l'énoncé et écarte ce qui ressemble à de l'écriture à la main ou à des annotations en couleur.")}</p>
+<p class="petit">${typo("🔒 Les photos et le texte restent sur cet appareil : rien n'est envoyé, rien n'est publié. C'est le document de ton professeur : garde-le pour toi.")}</p>
+<label class="gros-btn photo" for="simg" style="cursor:pointer">📸 Photographier une page</label><input id="simg" type="file" accept="image/*" capture="environment" hidden>
+<p style="text-align:center"><button class="lien-btn" id="sgal">ou choisir des images</button></p><div id="spages"></div></div>`;
+  const inp=$("#simg");$("#sgal").onclick=()=>{inp.removeAttribute("capture");inp.multiple=true;inp.click();inp.setAttribute("capture","environment");inp.multiple=false;};
+  inp.onchange=async e=>{for(const f of [...e.target.files])await lirePage(f);inp.value="";};}
+function chargerImg(url){return new Promise((ok,ko)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=ko;im.src=url;});}
+async function lirePage(f){const z=$("#spages");const d=document.createElement("div");d.className="ev-page";z.appendChild(d);d.innerHTML=`<p>${typo("Lecture de la page "+(SCAN.photos.length+1)+"…")}</p><div class="barre-ocr"><span></span></div>`;
+  try{const im=await chargerImg(URL.createObjectURL(f));const m=2000,k=Math.min(1,m/Math.max(im.width,im.height));const cv=document.createElement("canvas");cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);
+    const gr=document.createElement("canvas");gr.width=cv.width;gr.height=cv.height;const g=gr.getContext("2d");g.filter="grayscale(1) contrast(1.35)";g.drawImage(cv,0,0);
+    const r=await ocrDetail(gr,p=>{d.querySelector(".barre-ocr span").style.width=Math.round(p*100)+"%";});
+    const L=filtrerLignes(r,cv);const n=SCAN.photos.length;SCAN.photos.push(cv);L.forEach(l=>l.page=n);SCAN.lignes.push(...L);
+    const g2=L.filter(l=>l.garde).length;d.innerHTML=`<p>✅ ${typo(`Page ${n+1} : ${g2} ligne${g2>1?"s":""} d'énoncé gardée${g2>1?"s":""}, ${L.length-g2} écartée${L.length-g2>1?"s":""} (écriture à la main, annotations, taches).`)}</p>`;
+    if(!$("#scontinuer")){const b=document.createElement("p");b.innerHTML=`<button class="gros-btn primaire" id="scontinuer">Vérifier le texte →</button>`;$("#spages").after(b);$("#scontinuer").onclick=()=>scanLignes();}}
+  catch(err){console.error(err);d.innerHTML=`<p>${typo("Je n'ai pas réussi à lire cette photo. Réessaie avec plus de lumière, la feuille bien à plat.")}</p>`;}}
+async function ocrDetail(canvas,prog){await chargerScript("ocr/tesseract.min.js");const base=new URL("ocr/",location.href).href;
+  if(!worker){worker=await Tesseract.createWorker("fra",1,{workerPath:base+"worker.min.js",corePath:base,langPath:base,gzip:false,workerBlobURL:false,logger:m=>{if(m.status==="recognizing text"&&window._ocrProg)window._ocrProg(m.progress);}});}
+  window._ocrProg=prog;const r=await worker.recognize(canvas,{},{text:true,blocks:true});window._ocrProg=null;return r.data;}
+/* tri des lignes : imprimé net = gardé ; manuscrit (confiance faible, hauteur irrégulière) ou encre de couleur = écarté */
+function lignesDe(data){const out=[];if(data.lines&&data.lines.length)return data.lines;(data.blocks||[]).forEach(b=>(b.paragraphs||[]).forEach(p=>(p.lines||[]).forEach(l=>out.push(l))));return out;}
+function couleurEncre(ctx,bb){try{const w=Math.max(1,bb.x1-bb.x0),h=Math.max(1,bb.y1-bb.y0);const px=ctx.getImageData(bb.x0,bb.y0,w,h).data;let n=0,rouge=0,bleu=0,vert=0;
+  for(let i=0;i<px.length;i+=16){const r=px[i],g=px[i+1],b=px[i+2];const lum=(r+g+b)/3;if(lum>170)continue;n++;if(r>g+45&&r>b+35)rouge++;else if(b>r+35&&b>g+10)bleu++;else if(g>r+30&&g>b+20)vert++;}
+  if(n<8)return "noir";const m=Math.max(rouge,bleu,vert);return m/n>.45?(m===rouge?"rouge":m===bleu?"bleu":"vert"):"noir";}catch(e){return "noir";}}
+function filtrerLignes(data,cv){const ctx=cv.getContext("2d",{willReadFrequently:true});const L=lignesDe(data).map(l=>{const ws=(l.words||[]).filter(w=>w.text.trim());const conf=ws.length?ws.reduce((t,w)=>t+w.confidence,0)/ws.length:l.confidence||0;
+    const hs=ws.map(w=>w.bbox.y1-w.bbox.y0);const hm=hs.length?hs.reduce((a,b)=>a+b,0)/hs.length:0;const irr=hs.length>1?Math.sqrt(hs.reduce((t,h)=>t+(h-hm)**2,0)/hs.length)/(hm||1):0;
+    const coul=ws.map(w=>couleurEncre(ctx,w.bbox));const noirs=ws.filter((w,k)=>coul[k]==="noir");const nbCoul=ws.length-noirs.length;
+    const garder=noirs.filter(w=>conf>=70||w.confidence>=55);const texte=garder.map(w=>w.text).join(" ").replace(/\s+([,.;:!?])/g,"$1").trim();
+    const enc=noirs.length?"noir":(coul.find(x=>x!=="noir")||couleurEncre(ctx,l.bbox));const c2=noirs.length?noirs.reduce((t,w)=>t+w.confidence,0)/noirs.length:conf;
+    return {texte,brut:(l.text||"").trim(),conf:Math.round(c2),h:hm,irr,encre:enc,nbCoul,bbox:l.bbox};}).filter(l=>l.brut.length>1);
+  const hMed=L.map(l=>l.h).sort((a,b)=>a-b)[Math.floor(L.length/2)]||20;
+  L.forEach(l=>{let raison="";if(l.encre==="rouge"||l.encre==="vert")raison="annotation en "+l.encre;else if(l.encre==="bleu")raison="encre bleue (sans doute une réponse)";else if(l.conf<58)raison="écriture peu lisible (sans doute à la main)";else if(l.irr>.45&&l.conf<75)raison="lettres irrégulières (écriture à la main)";else if(l.h>hMed*2.2&&l.conf<80)raison="trop grand pour l'énoncé";else if(!/[A-Za-zÀ-ÿ0-9]{2}/.test(l.texte))raison="sans texte lisible";
+    l.garde=!raison;l.raison=raison;if(!raison&&l.nbCoul)l.note=l.nbCoul+" mot"+(l.nbCoul>1?"s":"")+" en couleur retiré"+(l.nbCoul>1?"s":"");if(!l.texte)l.texte=l.brut;});return L;}
+function scanLignes(){cadre("Vérifier le texte",true);const L=SCAN.lignes;
+  main.innerHTML=`<div class="carte ev-tete ev-classe">${badgeEv("classe")}<h2>${typo("Le texte lu")}</h2><p class="petit">${typo("Corrige les erreurs de lecture, retire ce qui reste de l'écriture à la main (✕), remets une ligne écartée par erreur (↺). Les formules de maths sont souvent mal lues : vérifie-les.")}</p></div>
+<div id="slig">${L.map((l,k)=>`<div class="ev-lig${l.garde?"":" ecartee"}" data-k="${k}">${l.garde?`<input value="${esc(l.texte)}" aria-label="Ligne ${k+1}" class="${l.conf<75?"douteux":""}"><button class="ev-x" data-a="x" aria-label="Retirer la ligne">✕</button>${l.note?`<button class="ev-x" data-a="b" title="Remettre la ligne complète" aria-label="Remettre la ligne complète (${esc(l.note)})">↺</button>`:""}`:`<span class="petit"><s>${esc(l.brut)}</s> · ${esc(l.raison)}</span><button class="ev-x" data-a="r" aria-label="Remettre la ligne">↺</button>`}</div>`).join("")}</div>
+<p><button class="lien-btn" id="sajl">＋ Ajouter une ligne</button></p><p><button class="gros-btn primaire" id="sdec">Découper en questions →</button></p>`;
+  const lire=()=>main.querySelectorAll(".ev-lig").forEach(d=>{const i=d.querySelector("input");if(i)L[+d.dataset.k].texte=i.value;});
+  $("#slig").onclick=e=>{const b=e.target.closest("[data-a]");if(!b)return;lire();const l=L[+b.closest(".ev-lig").dataset.k];if(b.dataset.a==="b"){l.texte=l.brut;delete l.note;}else{l.garde=b.dataset.a==="r";if(l.garde&&!l.texte)l.texte=l.brut;}scanLignes();};
+  $("#sajl").onclick=()=>{lire();L.push({texte:"",brut:"",garde:true,conf:100,page:0});scanLignes();const ins=main.querySelectorAll(".ev-lig input");ins[ins.length-1].focus();};
+  $("#sdec").onclick=()=>{lire();const txt=L.filter(l=>l.garde&&l.texte.trim()).map(l=>l.texte.trim());if(!txt.length)return toast("Aucune ligne gardée.");
+    const ev={id:"c:"+Date.now().toString(36),titre:"",m:MAT[0].k,comp:[],cree:Date.now(),qs:decouper(txt),photos:SCAN.photos.length};
+    ev.titre=((ev.qs.entete||[])[0]||txt.find(t=>!/^(\d+|[a-h])\s*[\.\)\-]|^(exercice|question)\b/i.test(t))||"Évaluation").replace(/\s*\d+([,.]5)?\s*\/\s*20\s*$/,"").slice(0,60);delete ev.qs.entete;
+    const sug=correspondances(txt.join(" ")).slice(0,3);ev.comp=sug.slice(0,1).map(x=>x.c.id);if(sug[0])ev.m=sug[0].c.m;ev.sugg=sug.map(x=>x.c.id);SCAN.ev=ev;scanEdit(null);};}
+/* découpe : « 1. », « 2) », « a) », « Exercice 3 », « Question 4 » ouvrent une nouvelle question ; « (2 pts) » ou « /2 » donne le barème */
+function decouper(lignes){const qs=[];const deb=/^\s*(?:(?:exercice|question|ex\.?)\s*\d+|\d{1,2}\s*[\.\)°/-]|[a-h]\s*\)|[IVX]{1,4}\s*[\.\)-])\s*/i;
+  const i0=lignes.findIndex(t=>deb.test(t));const corps=i0>0?lignes.slice(i0):lignes;if(i0>0)qs.entete=lignes.slice(0,i0);
+  for(const t of corps){if(deb.test(t)||!qs.length)qs.push({t});else qs[qs.length-1].t+="\n"+t;}
+  qs.forEach(q=>{const m=q.t.match(/\(?\s*(\d+(?:[,.]5)?)\s*(?:pts?|points?)\s*\)?/i)||q.t.match(/\/\s*(\d+(?:[,.]5)?)\s*$/m);q.pts=m?+m[1].replace(",","."):1;if(m&&+m[1].replace(",",".")>10)q.pts=1;});return qs;}
+function scanEdit(id){let ev=id?lireClasse().find(e=>e.id===id):SCAN&&SCAN.ev;if(!ev)return aller("#/evals/classe");ev=JSON.parse(JSON.stringify(ev));const photos=id?null:SCAN.photos;cadre(id?"Modifier l'évaluation":"Les questions",true);
+  const aff=()=>{const tous=tout();const sug=(ev.sugg||[]).filter(x=>!ev.comp.includes(x));
+    main.innerHTML=`<div class="carte ev-tete ev-classe">${badgeEv("classe")}<label for="stit">Titre</label><input id="stit" value="${esc(ev.titre)}">
+<label for="smat">Matière</label><select id="smat">${MAT.filter(m=>m.L().length).map(m=>`<option value="${m.k}"${m.k===ev.m?" selected":""}>${esc(m.nom)}</option>`).join("")}</select>
+<p style="margin-bottom:4px"><b>Compétences travaillées</b></p><div class="ev-tags">${ev.comp.map(c=>`<button class="ev-tag on" data-c="${c}" aria-label="Retirer ${esc((parId(c)||{}).titre||c)}">${typo((parId(c)||{}).titre||c)} ✕</button>`).join("")}${sug.map(c=>`<button class="ev-tag" data-c="${c}">＋ ${typo((parId(c)||{}).titre||c)} <small>(suggérée)</small></button>`).join("")}</div>
+<select id="sajc" aria-label="Ajouter une compétence"><option value="">＋ Ajouter une compétence…</option>${tous.filter(c=>c.m===ev.m&&!ev.comp.includes(c.id)).map(c=>`<option value="${c.id}">${esc(c.titre)}</option>`).join("")}</select></div>
+${ev.qs.map((q,k)=>`<div class="carte ev-qed" data-k="${k}"><div class="ev-qh"><b>Question ${k+1}</b><label class="petit">Points <input type="number" min="0.5" step="0.5" value="${q.pts}" class="ev-pts" aria-label="Points de la question ${k+1}"></label></div>
+<textarea rows="${Math.min(8,2+q.t.split("\n").length)}" class="ev-qt" aria-label="Énoncé de la question ${k+1}">${esc(q.t)}</textarea>
+${q.fig?`<div class="ev-figbox"><img class="ev-fig" src="${q.fig}" alt="Figure"><button class="lien-btn" data-a="nofig">Retirer la figure</button></div>`:""}
+<details${q.corr?" open":""}><summary class="petit">✅ Correction officielle (facultatif)</summary><textarea rows="2" class="ev-qc" placeholder="Recopie ici la correction donnée en classe">${esc(q.corr||"")}</textarea></details>
+<div class="ev-qa">${k?`<button class="lien-btn" data-a="fus">↑ Fusionner avec la précédente</button>`:""}${photos&&photos.length?`<button class="lien-btn" data-a="fig">🖼️ ${q.fig?"Changer la":"Ajouter une"} figure</button>`:""}<button class="lien-btn" data-a="sup" style="color:var(--ko)">Supprimer</button></div></div>`).join("")}
+<p><button class="lien-btn" id="sajq">＋ Ajouter une question</button></p>
+<p class="petit">${typo("Total : "+ev.qs.reduce((t,q)=>t+(+q.pts||0),0)+" points (la note est ramenée sur 20).")}</p>
+<p><button class="gros-btn primaire" id="ssave">💾 Enregistrer l'évaluation</button></p><p class="petit" style="text-align:center">${typo("🔒 Enregistrée seulement sur cet appareil.")}</p>`;
+    const lire=()=>{ev.titre=$("#stit").value.trim()||"Évaluation";ev.m=$("#smat").value;main.querySelectorAll(".ev-qed").forEach(d=>{const q=ev.qs[+d.dataset.k];q.t=d.querySelector(".ev-qt").value;q.pts=Math.max(.5,+d.querySelector(".ev-pts").value||1);q.corr=d.querySelector(".ev-qc").value.trim();});};
+    $("#smat").onchange=()=>{lire();aff();};
+    main.querySelectorAll(".ev-tag").forEach(b=>b.onclick=()=>{lire();const c=b.dataset.c;ev.comp=ev.comp.includes(c)?ev.comp.filter(x=>x!==c):ev.comp.concat(c);aff();});
+    $("#sajc").onchange=e=>{if(!e.target.value)return;lire();ev.comp.push(e.target.value);aff();};
+    main.querySelectorAll(".ev-qed [data-a]").forEach(b=>b.onclick=async()=>{lire();const k=+b.closest(".ev-qed").dataset.k,a=b.dataset.a;
+      if(a==="sup"){ev.qs.splice(k,1);}else if(a==="fus"){ev.qs[k-1].t+="\n"+ev.qs[k].t;ev.qs[k-1].pts+=ev.qs[k].pts;ev.qs[k-1].fig=ev.qs[k-1].fig||ev.qs[k].fig;ev.qs.splice(k,1);}else if(a==="nofig"){delete ev.qs[k].fig;}
+      else if(a==="fig"){const fig=await recadrer(photos);if(fig)ev.qs[k].fig=fig;}aff();});
+    $("#sajq").onclick=()=>{lire();ev.qs.push({t:"",pts:1});aff();};
+    $("#ssave").onclick=()=>{lire();ev.qs=ev.qs.filter(q=>q.t.trim()||q.fig);if(!ev.qs.length)return toast("Il faut au moins une question.");if(!ev.comp.length&&!confirm("Aucune compétence choisie : l'évaluation n'apparaîtra pas dans le suivi par compétence. Enregistrer quand même ?"))return;
+      delete ev.sugg;const L=lireClasse().filter(x=>x.id!==ev.id);L.push(ev);if(ecrireClasse(L)){SCAN=null;toast("Évaluation enregistrée sur cet appareil ✓");aller("#/eval/"+ev.id);}};};aff();}
+/* recadrer une figure dans la photo : on trace un rectangle au doigt */
+function recadrer(photos){return new Promise(ok=>{let p=0;const ov=document.createElement("div");ov.className="ev-crop";document.body.appendChild(ov);
+  const fin=v=>{ov.remove();ok(v);};
+  const aff=()=>{const src=photos[p];ov.innerHTML=`<div class="ev-crop-in"><p><b>${typo("Trace un cadre autour de la figure")}</b>${photos.length>1?` · page <select id="cpg">${photos.map((_,k)=>`<option${k===p?" selected":""}>${k+1}</option>`).join("")}</select>`:""}</p><div class="ev-crop-zone"><canvas id="ccv"></canvas></div><div class="grille2"><button class="gros-btn secondaire" id="cno">Annuler</button><button class="gros-btn primaire" id="cok" disabled>Garder la figure</button></div></div>`;
+    const cv=$("#ccv"),x=cv.getContext("2d");cv.width=src.width;cv.height=src.height;x.drawImage(src,0,0);let r=null,d0=null;
+    const pt=e=>{const b=cv.getBoundingClientRect();return {x:(e.clientX-b.left)*cv.width/b.width,y:(e.clientY-b.top)*cv.height/b.height};};
+    const dessin=()=>{x.drawImage(src,0,0);if(!r)return;x.fillStyle="rgba(0,0,0,.45)";x.fillRect(0,0,cv.width,cv.height);x.drawImage(src,r.x,r.y,r.w,r.h,r.x,r.y,r.w,r.h);x.strokeStyle="#B45309";x.lineWidth=Math.max(3,cv.width/250);x.strokeRect(r.x,r.y,r.w,r.h);};
+    cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);d0=pt(e);r=null;};cv.onpointermove=e=>{if(!d0)return;const q=pt(e);r={x:Math.min(d0.x,q.x),y:Math.min(d0.y,q.y),w:Math.abs(q.x-d0.x),h:Math.abs(q.y-d0.y)};dessin();};
+    cv.onpointerup=()=>{d0=null;$("#cok").disabled=!(r&&r.w>20&&r.h>20);};
+    if($("#cpg"))$("#cpg").onchange=e=>{p=e.target.selectedIndex;aff();};$("#cno").onclick=()=>fin(null);
+    $("#cok").onclick=()=>{const k=Math.min(1,900/Math.max(r.w,r.h));const o=document.createElement("canvas");o.width=Math.round(r.w*k);o.height=Math.round(r.h*k);o.getContext("2d").drawImage(src,r.x,r.y,r.w,r.h,0,0,o.width,o.height);fin(o.toDataURL("image/jpeg",.72));};};aff();});}
+
+/* ── bloc « évaluations » de la page d'une leçon, et du bilan ── */
+function blocEvalsLecon(c){const ss=sujets(c);const cl=lireClasse().filter(e=>e.comp.includes(c.id));const pc=pointsComp(c.id);
+  return `<div class="carte"><h3>📝 Évaluations</h3><div class="ev-ligne-wrap">${ss.map(E=>`<button class="ev-ligne ev-outil" data-go="#/eval/${E.id}"><span class="emo" aria-hidden="true">📘</span><span class="txt"><b>Contrôle type · sujet ${E.sujet}</b><small>${E.qs.length} questions · ${E.min} min${essais(E.id).length?" · "+note20(essais(E.id).slice(-1)[0])+"/20":""}</small></span><span class="fl" aria-hidden="true">›</span></button>`).join("")}
+${cl.map(e=>`<button class="ev-ligne ev-classe" data-go="#/eval/${e.id}"><span class="emo" aria-hidden="true">📷</span><span class="txt"><b>${esc(e.titre)}</b><small>${EV.classe.badge}</small></span><span class="fl" aria-hidden="true">›</span></button>`).join("")}</div>
+${pc.length?`<p class="petit" style="margin-bottom:0">${typo("Note et durée sur les questions de cette compétence, toutes évaluations confondues :")}</p>${graphe(pc,{mix:pc.some(p=>p.type==="classe")})}`:""}</div>`;}
+function resumeEvals(jours){const lim=Date.now()-(jours||3650)*JOUR;const r={outil:[],classe:[]};for(const id in S.evals){const t=id.startsWith("o:")?"outil":"classe";const E=t==="outil"?evParId(id):lireClasse().find(e=>e.id===id);
+  for(const a of S.evals[id])if(a.d>=lim)r[t].push({id,titre:E?E.titre+(E.sujet?" (sujet "+E.sujet+")":""):(t==="classe"?"Évaluation de classe supprimée":id),note:note20(a),dur:a.dur,d:a.d});}
+  r.outil.sort((a,b)=>b.d-a.d);r.classe.sort((a,b)=>b.d-a.d);return r;}
+function blocEvalsBilan(){const r=resumeEvals(30);const lst=(t)=>r[t].length?`<ul>${r[t].slice(0,8).map(x=>`<li>${typo(esc(x.titre))} : <b>${x.note}/20</b> en ${fmtDur(x.dur)} · ${new Date(x.d).toLocaleDateString("fr-FR")}</li>`).join("")}</ul>`:`<p class="vide-msg">Aucune sur les 30 derniers jours.</p>`;
+  return `<div class="carte"><h3>📝 Évaluations (30 jours)</h3><div class="ev-bilan ev-outil"><p>${badgeEv("outil")}</p>${lst("outil")}</div><div class="ev-bilan ev-classe"><p>${badgeEv("classe")}</p>${lst("classe")}</div><p><button class="gros-btn secondaire" data-go="#/evals/outil">Voir toutes les évaluations</button></p></div>`;}
+function texteEvalsBilan(){const r=resumeEvals(7);const f=t=>r[t].length?r[t].map(x=>`${x.titre} ${x.note}/20 en ${fmtDur(x.dur)}`).join(" ; "):"aucune";return `\nÉvaluations de l'outil : ${f("outil")}.\nÉvaluations de classe (privées) : ${f("classe")}.`;}
+window.APP={MAT,parId,fichesTrio,avecCartes,carteDe,controle,evParId,lireClasse,ecrireClasse,filtrerLignes,decouper,pointsComp,compacter,decompacter,fusionner,etat:()=>S};
 /* ───────── mises à jour ───────── */
-const VERSION="4.0.1";
+const VERSION="4.1.0";
 function bandeauMaj(){if($("#bandeauMaj"))return;const d=document.createElement("div");d.id="bandeauMaj";d.className="bandeau-maj";d.setAttribute("role","status");
   d.innerHTML=`<span>${typo("✨ Une nouvelle version est prête. Tes progrès sont gardés.")}</span><button id="bmOk">Mettre à jour</button><button id="bmNon" aria-label="Plus tard">✕</button>`;
   document.body.appendChild(d);document.body.classList.add("avec-bandeau");$("#bmOk").onclick=()=>{$("#bmOk").textContent="…";window.MAJ.appliquer();};$("#bmNon").onclick=()=>{d.remove();document.body.classList.remove("avec-bandeau");};}
