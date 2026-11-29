@@ -65,7 +65,7 @@ function cadre(titre,retour){$("#titreBarre").textContent=titre;$("#retour").hid
 
 function rendre(){stopLecture();clearInterval(window._chr);main.onclick=null;document.onkeydown=null;const h=location.hash||"#/";const p=h.slice(2).split("/");
   if(!S.profil.cree&&p[0]!=="reglages")return accueilPremier();
-  switch(p[0]){case "":return accueil();case "m":return matiere(p[1]);case "c":return competence(p[1]);case "j":return jeu(p[1],p[2]);case "defi":return defi();case "photo":return photo();case "cherche":return cherche();case "parent":return parent();case "explique":return explique(p[1]);case "missions":return missions();case "mission":return mission(p[1]);case "sync":return sync();case "reglages":return reglages();default:return accueil();}}
+  switch(p[0]){case "":return accueil();case "m":return matiere(p[1]);case "c":return competence(p[1]);case "j":return jeu(p[1],p[2]);case "defi":return defi();case "photo":return photo();case "cherche":return cherche();case "parent":return parent();case "explique":return explique(p[1]);case "missions":return missions();case "mission":return mission(p[1]);case "sync":return sync();case "reglages":return reglages();case "fiche":return fiche(p[1]);case "fiches":return fichesMat(p[1]);default:return accueil();}}
 
 /* ───────── premier lancement ───────── */
 function accueilPremier(){cadre("Bienvenue",false);const av=["🦉","🦊","🐬","🐙","🌙","🪐","🔭","🧪","🌿","🎧"];
@@ -94,7 +94,7 @@ ${MAT.filter(m=>m.option&&m.L().length).map(m=>`<p style="margin-top:12px"><butt
 /* ───────── matière ───────── */
 function matiere(m){const M=matDe(m),doms=[...new Set(M.L().map(c=>c.dom))],L=M.L().slice().sort((x,y)=>doms.indexOf(x.dom)-doms.indexOf(y.dom));cadre(M.nom,true);let dom="",h="";
   for(const c of L){if(c.dom!==dom){dom=c.dom;h+=`<div class="dom">${typo(dom)}</div>`;}h+=lienComp(Object.assign({m},c),(c.ex||[]).length+" exercices");}
-  main.innerHTML=`<p class="petit">${typo(({mx:"Parcours facultatif, pour qui veut préparer l'option Mathématiques expertes de Terminale. Rien ici n'est exigé en Première. ",mc:"Option de Terminale pour qui ne garde pas la spécialité mathématiques. ",med:"Parcours facultatif pour préparer la première année des études de santé (licence portail santé à partir de la rentrée 2027) : méthode, ponts vers les matières de première année et QCM chronométrés. Rien ici n'est exigé au lycée. "}[M.k]||"")+"Chaque notion est traitée une seule fois, en entier, dans une lettre en trois parties. Les pastilles se colorent quand une partie est maîtrisée.")}</p>`+h;}
+  main.innerHTML=`<p class="petit">${typo(({mx:"Parcours facultatif, pour qui veut préparer l'option Mathématiques expertes de Terminale. Rien ici n'est exigé en Première. ",mc:"Option de Terminale pour qui ne garde pas la spécialité mathématiques. ",med:"Parcours facultatif pour préparer la première année des études de santé (licence portail santé à partir de la rentrée 2027) : méthode, ponts vers les matières de première année et QCM chronométrés. Rien ici n'est exigé au lycée. "}[M.k]||"")+"Chaque notion est traitée une seule fois, en entier, dans une lettre en trois parties. Les pastilles se colorent quand une partie est maîtrisée.")}</p>`+`<p><button class="gros-btn secondaire bouton-fiche" data-go="#/fiches/${M.k}">📄 Les fiches de révision ${typo(M.nom)}</button></p>`+h;}
 
 /* ───────── compétence (leçon) ───────── */
 function competence(id){const c=parId(id);if(!c)return aller("#/");cadre(c.titre,true);const fr=!c.jeux;const M=matDe(c.m);
@@ -106,6 +106,7 @@ function competence(id){const c=parId(id);if(!c)return aller("#/");cadre(c.titre
 <p class="petit">Touche un paragraphe pour l'écouter à partir de là.</p>
 ${c.etages.map((e,i)=>`<details class="carte etage n${i+1}" ${i===0?"open":""}><summary><span>${["I","II","III"][i]} · ${e.t}</span><span class="petit">${e.c}</span><span class="fl">›</span></summary><div class="contenu">${e.h}</div></details>`).join("")}
 <p class="retiens lisible">${c.retiens}</p>
+${ficheDe(c.id)?`<p><button class="gros-btn secondaire bouton-fiche" data-go="#/fiche/${c.id}">📄 Ma fiche de révision (PDF, Word)</button></p>`:""}
 <h3>✍️ Je m'entraîne</h3>
 <div class="jouer">${[1,2,3].map(n=>jouable(n)?`<button class="gros-btn ${fr?"fr-btn":"primaire"}" data-go="#/j/${c.id}/${n}">${["I","II","III"][n-1]} · ${c.etages[n-1].t}</button>`:"").join("")}<button class="gros-btn secondaire" data-go="#/j/${c.id}/0">🔀 Tout mélanger</button>${c.chrono?`<button class="gros-btn primaire" data-go="#/j/${c.id}/x">⏱️ QCM chronométré (${c.chrono} s par question)</button>`:""}</div>
 ${c.oral&&c.oral.length?`<h3>🎤 Je répète</h3><p class="petit">J'écoute, je répète, je m'écoute. Rien n'est envoyé : tout reste sur l'appareil.</p><div class="oral">${c.oral.map((o,i)=>`<div class="ligne-oral"><button class="mini" data-en="${i}" aria-label="Écouter">🔊</button><span><b lang="en">${esc(o[0])}</b><small>${esc(o[1])}</small></span><button class="mini" data-rec="${i}" aria-label="M'enregistrer">🎙️</button></div>`).join("")}</div>`:""}
@@ -363,13 +364,68 @@ ${SR&&!srLocale()?`<div class="interrupteur"><label for="rd" style="margin:0">Tr
 <p><button class="gros-btn secondaire" id="test">🔊 Essayer la voix</button></p>
 <p class="petit">Astuce iPad : Réglages › Accessibilité › Contenu énoncé › Voix › Français, pour télécharger une voix « améliorée » plus agréable.</p></div>
 <p><button class="gros-btn primaire" id="ok">Enregistrer</button></p>
+${blocMaj()}
 <p class="petit" style="text-align:center">Lettres à une lycéenne — gratuit, sans compte, hors ligne. Aucune donnée ne quitte l'appareil.</p>`);
   let a=S.profil.avatar;$("#avs").onclick=e=>{const b=e.target.closest("[data-av]");if(!b)return;a=b.dataset.av;document.querySelectorAll("#avs button").forEach(x=>x.setAttribute("aria-pressed",x===b));};
   $("#test").onclick=()=>{S.reglages.voix=$("#rv").value;parler("Bonjour ! Je lis tes leçons à voix haute.");};
+  brancherMaj();
   $("#ok").onclick=()=>{S.profil.prenom=$("#pn").value.trim().slice(0,20);S.profil.avatar=a;S.profil.cree=S.profil.cree||Date.now();S.reglages.grand=$("#rg").checked;S.reglages.contraste=$("#rc").checked;S.reglages.sons=$("#rs").checked;S.reglages.voix=$("#rv").value;if($("#rd"))S.reglages.dictee=$("#rd").checked;C.profil=S.profil;sauver();appliquerReglages();toast("C'est enregistré.");aller("#/");};}
 
+
+/* ───────── fiches de révision ───────── */
+const F=window.FICHES,FX=C.fiches||{};
+const ficheDe=id=>FX[id]||null;
+const ficheGrand=()=>S.reglages.ficheGrand===undefined?!!S.reglages.grand:!!S.reglages.ficheGrand;
+function fichesTrio(c){return [c,ficheDe(c.id),matDe(c.m)];}
+/* fabrique le fichier puis le remet : feuille de partage sur iPhone/iPad, téléchargement sur ordinateur */
+async function produire(btn,liste,fmt,titre){if(btn.disabled)return;const lib=btn.innerHTML;btn.disabled=true;btn.innerHTML=fmt==="pdf"?"⏳ Préparation du PDF…":"⏳ Préparation du fichier Word…";
+  try{const o={grand:ficheGrand(),titre};const blob=fmt==="pdf"?await F.pdf(liste,o):F.docx(liste,o);const nom=F.nomFichier(liste.length>1?"Toutes les fiches - "+titre:liste[0][0].titre,fmt==="pdf"?"pdf":"docx");
+    const r=await F.livrer(blob,nom);
+    if(r==="geste"){btn.innerHTML="📤 Toucher pour enregistrer le fichier";btn.disabled=false;btn.onclick=()=>{F.partagerMaintenant(blob,nom);btn.innerHTML=lib;btn.onclick=null;};return;}
+    if(r==="telecharge")toast("Fichier enregistré dans Téléchargements.");}
+  catch(e){toast("Le fichier n'a pas pu être préparé. Réessaie.");}
+  btn.disabled=false;btn.innerHTML=lib;}
+function fiche(id){const c=parId(id),f=c&&ficheDe(id);if(!f)return aller(c?"#/c/"+id:"#/");cadre("Fiche · "+c.titre,true);const M=matDe(c.m);
+  main.innerHTML=`<div class="fiche-zone${ficheGrand()?" fiche-grande":""}">${F.vue(c,f,M)}</div>
+<div class="carte fiche-actions"><div class="interrupteur"><label for="fg" style="margin:0">Grands caractères</label><input type="checkbox" id="fg" ${ficheGrand()?"checked":""}></div>
+<div class="grille2"><button class="gros-btn primaire" id="fpdf">📄 PDF</button><button class="gros-btn secondaire" id="fdoc">📝 Word</button></div>
+<div class="grille2"><button class="gros-btn secondaire" id="flire">🔊 Écouter</button><button class="gros-btn secondaire" id="fimp">🖨️ Imprimer</button></div>
+<p class="petit">${typo("La fiche tient sur une page. Le fichier est fabriqué sur l'appareil, même sans connexion.")}</p>
+<p><button class="lien-btn" data-go="#/c/${c.id}">← Revoir la leçon</button> · <button class="lien-btn" data-go="#/fiches/${c.m}">Toutes les fiches ${typo(M.nom)}</button></p></div>`;
+  $("#fg").onchange=e=>{S.reglages.ficheGrand=e.target.checked;sauver();main.querySelector(".fiche-zone").classList.toggle("fiche-grande",e.target.checked);};
+  $("#fpdf").onclick=e=>produire(e.currentTarget,[fichesTrio(c)],"pdf");
+  $("#fdoc").onclick=e=>produire(e.currentTarget,[fichesTrio(c)],"docx");
+  $("#fimp").onclick=()=>window.print();
+  $("#flire").onclick=()=>{const l=F.aLire(c,f,M);let i=0;const suite=()=>{if(i<l.length)parler(l[i++],suite);};suite();};
+  F.preparerPDF().catch(()=>{});}
+function fichesMat(m){const M=matDe(m),doms=[...new Set(M.L().map(c=>c.dom))],L=M.L().slice().sort((x,y)=>doms.indexOf(x.dom)-doms.indexOf(y.dom)).map(c=>Object.assign({m:M.k},c)).filter(c=>ficheDe(c.id));cadre("Fiches · "+M.nom,true);let dom="",h="";
+  for(const c of L){if(c.dom!==dom){dom=c.dom;h+=`<div class="dom">${typo(dom)}</div>`;}h+=`<button class="ligne-comp" data-go="#/fiche/${c.id}"><span class="emo" aria-hidden="true">${c.icone}</span><span class="txt"><b>${typo(c.titre)}</b><small>Fiche de révision</small></span><span class="fl" aria-hidden="true">›</span></button>`;}
+  main.innerHTML=`<div class="carte fiche-actions"><p style="margin-top:0"><b>${typo("Toutes les fiches "+M.nom)}</b> <span class="petit">(${L.length} fiches, une par page, avec sommaire)</span></p>
+<div class="interrupteur"><label for="fg" style="margin:0">Grands caractères</label><input type="checkbox" id="fg" ${ficheGrand()?"checked":""}></div>
+<div class="grille2"><button class="gros-btn primaire" id="tpdf">📄 Tout en PDF</button><button class="gros-btn secondaire" id="tdoc">📝 Tout en Word</button></div></div>`+h;
+  $("#fg").onchange=e=>{S.reglages.ficheGrand=e.target.checked;sauver();};
+  const liste=()=>L.map(fichesTrio);
+  $("#tpdf").onclick=e=>produire(e.currentTarget,liste(),"pdf",M.nom);
+  $("#tdoc").onclick=e=>produire(e.currentTarget,liste(),"docx",M.nom);
+  F.preparerPDF().catch(()=>{});}
+
+/* ───────── mises à jour ───────── */
+const VERSION="4.0.0";
+function bandeauMaj(){if($("#bandeauMaj"))return;const d=document.createElement("div");d.id="bandeauMaj";d.className="bandeau-maj";d.setAttribute("role","status");
+  d.innerHTML=`<span>${typo("✨ Une nouvelle version est prête. Tes progrès sont gardés.")}</span><button id="bmOk">Mettre à jour</button><button id="bmNon" aria-label="Plus tard">✕</button>`;
+  document.body.appendChild(d);document.body.classList.add("avec-bandeau");$("#bmOk").onclick=()=>{$("#bmOk").textContent="…";window.MAJ.appliquer();};$("#bmNon").onclick=()=>{d.remove();document.body.classList.remove("avec-bandeau");};}
+const dateCourte=ts=>new Date(ts).toLocaleString("fr-FR",{day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"});
+function blocMaj(){const l=window.MAJ.liste();return `<div class="carte" id="zoneMaj"><h3 style="margin-top:0">Version de l'appli</h3><p>Version <b>${VERSION}</b></p>
+<p><button class="gros-btn secondaire" id="majBtn">🔄 Mettre à jour</button></p><p class="petit" id="majEtat">${typo("Une copie de tes progrès est faite sur l'appareil avant chaque mise à jour.")}</p>
+${l.length?`<details><summary>Copies de sauvegarde (${l.length})</summary>${l.map(s=>`<p class="ligne-sauv"><span>${dateCourte(s.ts)}<small> · version ${esc(s.version)}</small></span><button class="lien-btn" data-rest="${s.ts}">Restaurer</button></p>`).join("")}</details>`:""}</div>`;}
+function brancherMaj(){const b=$("#majBtn"),e=$("#majEtat");if(!b)return;
+  b.onclick=async()=>{if(window.MAJ.prete()){b.textContent="⏳ Mise à jour…";return window.MAJ.appliquer();}b.disabled=true;b.textContent="⏳ Recherche…";const r=await window.MAJ.verifier();b.disabled=false;
+    if(r==="prete"){b.textContent="✨ Installer la nouvelle version";e.textContent=typo("Elle est téléchargée. Touche le bouton : l'appli redémarre, tes progrès restent.");}
+    else{b.textContent="🔄 Mettre à jour";e.textContent=typo({"a-jour":"Tu as déjà la dernière version.","hors-ligne":"Pas de connexion : réessaie quand tu seras en ligne.","indisponible":"La vérification n'est pas possible pour l'instant."}[r]);}};
+  main.querySelectorAll("[data-rest]").forEach(x=>x.onclick=()=>{if(confirm(typo("Remettre les progrès tels qu'ils étaient à cette date ? Une copie de l'état actuel est gardée.")))if(window.MAJ.restaurer(+x.dataset.rest))location.reload();});}
+
 /* ───────── démarrage ───────── */
-if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost")){navigator.serviceWorker.register("sw.js").catch(()=>{});}
+window.MAJ.init({cle:CLE,version:VERSION,surNouvelle:bandeauMaj});
 window.addEventListener("offline",()=>toast("Hors ligne : tout continue de marcher."));
 rendre();
 })();
