@@ -103,7 +103,7 @@ function matiere(m){const M=matDe(m),doms=[...new Set(M.L().map(c=>c.dom))],L=M.
 /* ───────── compétence (leçon) ───────── */
 function competence(id){const c=parId(id);if(!c)return aller("#/");cadre(c.titre,true);const fr=!c.jeux;const M=matDe(c.m);
   const jouable=n=>fr?(c.ex||[]).some(e=>e[0]===n):true;
-  main.innerHTML=typo(`<div class="${fr?"fr-lecon":""}"><p><span class="puce p-${c.m}">${M.nom} · ${c.dom}</span></p>
+  main.innerHTML=typo(`<div class="${fr?"fr-lecon":""}">${retourDevoirs(c.id)}<p><span class="puce p-${c.m}">${M.nom} · ${c.dom}</span></p>
 <h2>${c.icone} ${c.titre}</h2>
 <p class="accroche lisible">${c.accroche}</p>
 <div class="lecture"><button id="lire">🔊 Écouter la leçon</button><button id="stop">⏹ Stop</button></div>
@@ -181,17 +181,25 @@ function enregistrer(res,n){const g={};res.forEach(r=>{const k=r.comp+"|"+(n||r.
 
 /* ───────── photo des devoirs ───────── */
 let worker=null;
-function photo(){cadre("Mes devoirs en photo",true);
+const CLE_PHOTO=CLE+"-photo";
+function photoLue(){try{const p=JSON.parse(localStorage.getItem(CLE_PHOTO)||"null");if(p&&p.img&&Date.now()-p.d<14*JOUR)return p;}catch(e){}return null;}
+function photoGarde(p){try{localStorage.setItem(CLE_PHOTO,JSON.stringify(p));return true;}catch(e){console.error(e);toast("Je n'ai pas pu garder la photo : la mémoire de l'appareil est pleine.");return false;}}
+function vignette(url){return new Promise((ok,ko)=>{const im=new Image();im.onload=()=>{const m=1000;const k=Math.min(1,m/Math.max(im.width,im.height));const cv=document.createElement("canvas");cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);ok(cv.toDataURL("image/jpeg",.7));};im.onerror=ko;im.src=url;});}
+function photo(){cadre("Mes devoirs en photo",true);const g=photoLue();
   main.innerHTML=typo(`<div class="carte"><h2>📷 Mes devoirs en photo</h2><p>Prends en photo ton cahier de textes ou ta leçon. L'application lit le texte et te propose la bonne lettre et les bons exercices.</p>
 <p class="petit">🔒 La photo reste sur cet appareil : elle n'est jamais envoyée.</p>
-<label class="gros-btn photo" for="img" style="cursor:pointer">📸 Prendre la photo</label><input id="img" type="file" accept="image/*" capture="environment" hidden>
+<label class="gros-btn photo" for="img" style="cursor:pointer">📸 ${g?"Prendre une nouvelle photo":"Prendre la photo"}</label><input id="img" type="file" accept="image/*" capture="environment" hidden>
 <p style="text-align:center"><button class="lien-btn" id="galerie">ou choisir une image</button></p>
 <div id="zone"></div></div>`);
   $("#galerie").onclick=()=>{const i=$("#img");i.removeAttribute("capture");i.click();i.setAttribute("capture","environment");};
+  if(g){$("#zone").innerHTML=`<img class="apercu" src="${g.img}" alt="Ta photo">`;if(g.txt!=null)proposer(g.txt);else{$("#zone").innerHTML+=typo(`<p>Choisis la leçon toi-même :</p>`)+rechercheHTML("");brancherRecherche();}}
   $("#img").onchange=async e=>{const f=e.target.files[0];if(!f)return;const url=URL.createObjectURL(f);
     $("#zone").innerHTML=typo(`<img class="apercu" src="${url}" alt="Ta photo"><p id="etat">Je lis ta photo…</p><div class="barre-ocr"><span id="pb"></span></div>`);
-    try{const img=await reduire(url);const txt=await ocr(img,p=>{$("#pb").style.width=Math.round(p*100)+"%";});proposer(txt);}
-    catch(err){console.error(err);$("#zone").innerHTML+=typo(`<p>Je n'ai pas réussi à lire la photo. Choisis la leçon toi-même :</p>`)+rechercheHTML("");brancherRecherche();}};}
+    let p=null;try{p={img:await vignette(url),txt:null,d:Date.now()};photoGarde(p);}catch(err){console.error(err);}
+    try{const img=await reduire(url);const txt=await ocr(img,v=>{const b=$("#pb");if(b)b.style.width=Math.round(v*100)+"%";});if(p){p.txt=txt;photoGarde(p);}if(location.hash==="#/photo")proposer(txt);}
+    catch(err){console.error(err);if(location.hash==="#/photo"){$("#zone").innerHTML+=typo(`<p>Je n'ai pas réussi à lire la photo. Choisis la leçon toi-même :</p>`)+rechercheHTML("");brancherRecherche();}}
+    finally{URL.revokeObjectURL(url);}};}
+function retourDevoirs(id){const g=photoLue();if(!g||g.txt==null)return "";if(!correspondances(g.txt).slice(0,3).some(x=>x.c.id===id))return "";return `<p><button class="gros-btn secondaire" data-go="#/photo">↩︎ Retour à mes devoirs en photo</button></p>`;}
 function reduire(url){return new Promise((ok,ko)=>{const im=new Image();im.onload=()=>{const m=1800;const k=Math.min(1,m/Math.max(im.width,im.height));const cv=document.createElement("canvas");cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);const x=cv.getContext("2d");x.filter="grayscale(1) contrast(1.3)";x.drawImage(im,0,0,cv.width,cv.height);ok(cv);};im.onerror=ko;im.src=url;});}
 function chargerScript(src){return new Promise((ok,ko)=>{if(window.Tesseract)return ok();const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=ko;document.head.appendChild(s);});}
 async function ocr(canvas,prog){await chargerScript("ocr/tesseract.min.js");const base=new URL("ocr/",location.href).href;
@@ -1209,7 +1217,7 @@ function copieDOCX(X,titre,info,corrige){const XE=s=>String(s).replace(/[&<>"]/g
 window.CIRE_COPIES={FMTR,composerRedige,ptsCopie,surCopie,promptIA,lireIA,diagCopie,brut};
 window.CIRE_EXAMEN={FMT,composerOfficiel,composerLibre,plat,ptsQ,deserE,serE,diagExamen};
 
-const VERSION="4.3.1";
+const VERSION="4.3.2";
 function bandeauMaj(){if($("#bandeauMaj"))return;const d=document.createElement("div");d.id="bandeauMaj";d.className="bandeau-maj";d.setAttribute("role","status");
   d.innerHTML=`<span>${typo("✨ Une nouvelle version est prête. Tes progrès sont gardés.")}</span><button id="bmOk">Mettre à jour</button><button id="bmNon" aria-label="Plus tard">✕</button>`;
   document.body.appendChild(d);document.body.classList.add("avec-bandeau");$("#bmOk").onclick=()=>{$("#bmOk").textContent="…";window.MAJ.appliquer();};$("#bmNon").onclick=()=>{d.remove();document.body.classList.remove("avec-bandeau");};}
